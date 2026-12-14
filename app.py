@@ -19,9 +19,8 @@ TERANG = dict(bg="#F5F7FB", card="#FFFFFF", border="#E8ECF3", text="#0F172A", mu
 GELAP = dict(bg="#0B1120", card="#111827", border="#1F2937", text="#E5E7EB", muted="#94A3B8",
              grid="#1F2937", header="#0A2E57", aktif="#1E293B", aksen="#60A5FA")
 
-# toggle dark mode, dipindah ke navbar lewat CSS (.st-key-tema)
-with st.container(key="tema"):
-    gelap = st.toggle("🌙 Dark mode", key="gelap")
+# tema dibaca dari toggle dark mode (widget-nya dibuat di atas judul halaman, lihat st.title)
+gelap = st.session_state.get("gelap", False)
 T = GELAP if gelap else TERANG
 
 st.markdown(f"""<style>
@@ -84,10 +83,11 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
 .stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stHeader"]::before,
 .stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stHeader"]::before,
 .stApp:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stHeader"]::before {left:4rem;}
-.st-key-tema {position:fixed; top:0; left:22rem; height:3.75rem; width:auto !important;
- display:flex; flex-direction:column; justify-content:center; gap:0; z-index:1000000;}
-.st-key-tema > div, .st-key-tema [data-testid="stElementContainer"] {margin:0 !important;}
-.st-key-tema p, .st-key-tema label {color:#FFF !important; font-weight:600;}
+/* toggle dark mode: pojok kanan atas halaman, sejajar judul (tidak menabrak navbar / sidebar) */
+.st-key-tema {display:flex; flex-direction:column; align-items:flex-end; margin-bottom:-3.25rem;
+ position:relative; z-index:5;}
+.st-key-tema [data-testid="stElementContainer"], .st-key-tema > div {width:auto !important; margin:0 !important;}
+.st-key-tema p, .st-key-tema label {color:var(--text) !important; font-weight:600;}
 
 .block-container {padding:4.5rem 2rem 2.5rem !important;}
 .stApp h1 {padding-top:0; font-size:32px;}
@@ -99,10 +99,6 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
  flex-wrap:wrap !important; gap:.75rem !important;}
 @media (max-width: 1024px) {
  [data-testid="stHeader"]::before {font-size:17px;}
- /* toggle dark mode pindah ke atas konten (tidak menabrak tombol navbar) */
- .st-key-tema {position:static !important; height:auto !important; align-items:flex-end !important;
-  margin-bottom:-.5rem;}
- .st-key-tema p, .st-key-tema label {color:var(--text) !important;}
  .block-container {padding:4.5rem 1.25rem 2rem !important;}
  .st-key-kartu_ov [data-testid="stColumn"], .st-key-kartu_ov [data-testid="column"] {
   flex:1 1 calc(33.33% - .75rem) !important; min-width:calc(33.33% - .75rem) !important;}
@@ -116,6 +112,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
  [data-testid="stHeader"]::before {font-size:16px;}
  .block-container {padding:4.25rem .75rem 2rem !important;}
  .stApp h1 {font-size:24px;}
+ .st-key-tema {margin-bottom:-.25rem;}        /* di HP toggle di atas judul, bukan sejajar */
  .card {padding:14px; border-radius:12px;}
  .mid {font-size:22px;}
  .label {font-size:12px;}
@@ -576,6 +573,8 @@ with st.sidebar:
                     label_visibility="collapsed")
     st.caption("Sumber data: BigQuery")
 
+with st.container(key="tema"):            # toggle dark mode di pojok kanan atas halaman
+    st.toggle("🌙 Dark mode", key="gelap")
 st.title(menu)
 
 if menu == "Overview":
