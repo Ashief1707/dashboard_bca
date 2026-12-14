@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-st.set_page_config(page_title="Cash Out Dashboard", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Dashboard BCA", page_icon="📊", layout="wide")
 
 JUDUL = "Bank Central Asia (BCA)"  # teks di navbar
 JUDUL_PENDEK = "BCA"                # teks navbar di layar HP
@@ -429,7 +429,7 @@ def persen_id(x, desimal=1):
     return "-" if pd.isna(x) else f"{x:.{desimal}%}".replace(".", ",")
 
 
-# ---------------------------------------------------------------- perhitungan SLA (dipakai Overview & SLA Prediksi)
+# ---------------------------------------------------------------- perhitungan SLA (dipakai Dashboard & Sisa LifeTime)
 # hari operasional per kode Ops Day (0 = Senin ... 6 = Minggu); kode lain / kosong dianggap setiap hari
 HARI_OPS = {"N-S": range(7), "M-F": range(5), "M-S": range(6)}
 
@@ -483,7 +483,7 @@ def hitung_sla(tiket, periode, dari, sampai):
 
 
 def ringkas(s, batas_sigma):
-    """Angka kartu Overview. WSID tanpa target tidak dihitung."""
+    """Angka kartu Dashboard. WSID tanpa target tidak dihitung."""
     dinilai = s[s["status"] != STATUS[3]]
     total = len(dinilai)
     capai = int(dinilai["status"].isin(STATUS[1:3]).sum())
@@ -501,7 +501,7 @@ def tanggal_akhir_data(tiket, periode):
 
 
 def pilih_periode(tiket, kol_periode, kol_tanggal):
-    """Filter Periode + Tanggal (1 tanggal atau rentang). Dipakai bersama Overview & SLA Prediksi."""
+    """Filter Periode + Tanggal (1 tanggal atau rentang). Dipakai bersama Dashboard & Sisa LifeTime."""
     bulan_ada = sorted(tiket["periode"].dropna().unique(), reverse=True)
     label = {f"{BULAN[p.month]} {p.year}": p for p in bulan_ada}
     ingat("periode_sla", list(label)[0], list(label))
@@ -588,9 +588,9 @@ with st.sidebar:
         st.image(LOGO, width=140)
     else:
         st.markdown('<div class="logo">LOGO</div>', unsafe_allow_html=True)
-    if "pindah_ke" in st.session_state:            # mis. klik cabang di Overview -> buka SLA Prediksi
+    if "pindah_ke" in st.session_state:            # mis. klik cabang di Dashboard -> buka Sisa LifeTime
         st.session_state["menu"] = st.session_state.pop("pindah_ke")
-    menu = st.radio("Menu", ["Overview", "SLA Prediksi", "Master Data", "Upload Data"], key="menu",
+    menu = st.radio("Menu", ["Dashboard", "Sisa LifeTime", "Master Data", "Upload Data"], key="menu",
                     label_visibility="collapsed")
     st.caption("Sumber data: BigQuery")
 
@@ -598,7 +598,7 @@ with st.container(key="tema"):            # toggle dark mode di pojok kanan atas
     st.toggle("🌙 Dark mode", key="gelap")
 st.title(menu)
 
-if menu == "Overview":
+if menu == "Dashboard":
     ingat("sumber_master", "Salinan", ["Salinan", "Asli"])
     tiket = ambil_sla(st.session_state["sumber_master"])
     cek_kosong(tiket)
@@ -690,11 +690,11 @@ if menu == "Overview":
         fig.update_yaxes(categoryorder="total ascending")
         fig.update_xaxes(visible=False)
         ev = grafik(fig, "Top 10 cabang dengan mesin tidak tercapai", 430, pilih="klik_top10")
-        st.caption("👆 Klik batang cabang untuk membuka SLA Prediksi cabang itu.")
+        st.caption("👆 Klik batang cabang untuk membuka Sisa LifeTime cabang itu.")
         titik = (ev or {}).get("selection", {}).get("points", []) if ev else []
         if titik:
             st.session_state["cari_sla"] = titik[0].get("y")
-            st.session_state["pindah_ke"] = "SLA Prediksi"
+            st.session_state["pindah_ke"] = "Sisa LifeTime"
             st.session_state.pop("klik_top10", None)
             st.rerun()
 
@@ -722,7 +722,7 @@ if menu == "Overview":
         st.caption(f"⚠️ {r['tanpa']} WSID belum punya Target SLA dan tidak dihitung. "
                    "Isi targetnya di menu Master Data → Target SLA.")
 
-elif menu == "SLA Prediksi":
+elif menu == "Sisa LifeTime":
     ingat("sumber_master", "Salinan", ["Salinan", "Asli"])
     tiket = ambil_sla(st.session_state["sumber_master"])
     cek_kosong(tiket)
@@ -762,7 +762,7 @@ elif menu == "SLA Prediksi":
 - **Hari operasional** mengikuti **Ops Day**: N-S = setiap hari, M-F = Senin–Jumat, M-S = Senin–Sabtu
   (libur nasional tidak berpengaruh). Contoh M-F di Desember 2026 = 23 hari, bukan 31.
 - **Jumlah Problem** dan **Downtime** = dihitung sesuai rentang tanggal yang dipilih.
-- **Sisa life time, laju, SLA prediksi** selalu dihitung dari **tanggal 1** sampai tanggal akhir rentang,
+- **Sisa life time, laju, Sisa LifeTime** selalu dihitung dari **tanggal 1** sampai tanggal akhir rentang,
   karena SLA itu bulanan. Kalau rentang dimulai tanggal 1, angkanya sama persis dengan kolom Downtime.
 - **Sisa life time** = total life time − downtime. Kalau minus, jatah sudah habis.
 - **Laju** = rata-rata downtime per hari operasional sejauh ini = downtime ÷ hari operasional yang sudah lewat.
@@ -771,7 +771,7 @@ elif menu == "SLA Prediksi":
   → 893 ÷ 31 = **29 mnt/hari**. Laju di atas laju normal ditandai merah.
 - **Batas downtime/hari ke depan** = sisa life time ÷ sisa hari operasional → (893 − 400) ÷ 21 = **23 mnt/hari**.
   Ini maksimal rata-rata downtime per hari mulai sekarang supaya SLA masih tercapai.
-- **SLA prediksi** = perkiraan SLA di akhir bulan bila laju downtime harian tetap seperti sekarang.
+- **Sisa LifeTime** = perkiraan SLA di akhir bulan bila laju downtime harian tetap seperti sekarang.
 - **Total Downtime** = jumlah Down_Time (menit, dari tabel closingan) semua problem DT di rentang terpilih.
 - **Status DT** dicocokkan ke tabel master_kat_dt lewat Problem + Kategori. Yang ditampilkan hanya **WSID yang
   punya problem DT**, dan hanya downtime problem DT yang masuk Total Downtime, sisa life time, laju, dan SLA
@@ -833,7 +833,7 @@ elif menu == "SLA Prediksi":
     if tanpa_target:
         st.caption(f"⚠️ {tanpa_target} WSID tidak ditemukan di sla_bca_raw (Target SLA \"-\", status ⚪ Tanpa target).")
     with st.container(border=True, key="kotak_sla"):
-        st.markdown(f"**SLA prediksi per WSID** · {len(s)} WSID bermasalah pada {teks_rentang_} · "
+        st.markdown(f"**Sisa LifeTime per WSID** · {len(s)} WSID bermasalah pada {teks_rentang_} · "
                     f"hari ke-{hari_jalan} dari {hari_bulan}")
         st.dataframe(gaya, use_container_width=True, hide_index=True, height=560, column_config={
             # kolom Cabang s.d. Lokasi dibekukan (tetap terlihat saat tabel digeser ke kanan)
@@ -852,7 +852,7 @@ elif menu == "SLA Prediksi":
             "target_sla": "Target SLA",
             "total_life_time": kol("Total Life Time", help="Jatah downtime sebulan"),
             "sisa_life_time": kol("Sisa Life Time", help="Total life time − downtime akumulasi"),
-            "sla_prediksi": kol("SLA Prediksi", help="Perkiraan SLA akhir bulan"),
+            "sla_prediksi": kol("Sisa LifeTime", help="Perkiraan SLA akhir bulan"),
             "status": st.column_config.TextColumn("Status", width="large", help="  \n".join(
                 f"{k}: {v}" for k, v in ARTI.items()))})
 
@@ -971,8 +971,8 @@ elif menu == "Master Data":
         st.success(st.session_state.pop("pesan_master"))
 
     ingat("sumber_master", "Salinan", ["Salinan", "Asli"])
-    st.radio("Dashboard SLA Prediksi memakai tabel", ["Salinan", "Asli"], key="sumber_master",
-             horizontal=True, help="Salinan: hasil edit di menu ini langsung terlihat di SLA Prediksi. "
+    st.radio("Dashboard Sisa LifeTime memakai tabel", ["Salinan", "Asli"], key="sumber_master",
+             horizontal=True, help="Salinan: hasil edit di menu ini langsung terlihat di Sisa LifeTime. "
                                    "Kalau salinan belum dibuat, otomatis memakai tabel asli.")
     sumber = st.session_state["sumber_master"]
     tab_dt, tab_target, tab_sigma = st.tabs(["Kategori DT", "Target SLA", "Batas Sigma"])
@@ -1081,7 +1081,7 @@ elif menu == "Master Data":
     with tab_sigma:
         st.markdown("Atur **persentase minimal** untuk tiap level sigma. Level sigma = level tertinggi yang "
                     "persentase minimalnya terpenuhi. Contoh: Sigma 4 = 75 berarti persentase ≥ 75% masuk Sigma 4. "
-                    "Tabel ini langsung dipakai di Overview (tabel `setting_sigma`, tanpa salinan).")
+                    "Tabel ini langsung dipakai di Dashboard (tabel `setting_sigma`, tanpa salinan).")
         batas = ambil_batas_sigma()
         ed_sigma = st.data_editor(batas, num_rows="dynamic", hide_index=True, key="ed_sigma", column_config={
             "Sigma": st.column_config.NumberColumn("Sigma", min_value=1, max_value=10, step=1, format="%d"),
