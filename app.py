@@ -544,12 +544,15 @@ def angka_id(n):
     return f"{n:,}".replace(",", ".")
 
 
-def grafik(fig, judul, tinggi=400, pilih=None):
+def grafik(fig, judul, tinggi=400, pilih=None, legenda_bawah=False):
     """Tampilkan grafik dalam kotak. pilih=<key> membuat grafik bisa diklik (return event pilihan)."""
     fig.update_layout(height=tinggi, paper_bgcolor=T["card"], plot_bgcolor=T["card"],
                       font=dict(family="Plus Jakarta Sans, sans-serif", color=T["muted"], size=12),
                       margin=dict(l=10, r=20, t=10, b=10),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None))
+    if legenda_bawah:            # mis. donut: legend di bawah supaya lingkaran tidak terpotong
+        fig.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.02, x=0.5, xanchor="center"),
+                          margin=dict(l=10, r=10, t=10, b=10))
     fig.update_xaxes(automargin=True, showgrid=False, title=None)
     fig.update_yaxes(automargin=True, title=None, zeroline=False)
     with st.container(border=True, key="kotak_" + re.sub(r"\W+", "_", judul.lower())):
@@ -665,7 +668,7 @@ if menu == "Dashboard":
         fig.update_layout(uniformtext_minsize=11, uniformtext_mode="hide")
         fig.add_annotation(text=f"<b>{angka_id(len(dt))}</b><br>problem DT", showarrow=False,
                            font=dict(size=18, color=T["text"]))
-        grafik(fig, "Problem DT terbanyak (kategori)", 430)
+        grafik(fig, "Problem DT terbanyak (kategori)", 500, legenda_bawah=True)
         with st.container(border=True, key="kotak_kategori_lengkap"):
             st.markdown(f"**Semua kategori problem DT** · {len(kat_lengkap)} kategori "
                         "(termasuk yang digabung jadi \"Lainnya\" di donut)")
