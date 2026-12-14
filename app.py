@@ -242,7 +242,7 @@ def ambil_sla(sumber="Salinan"):
     from google.cloud import bigquery
     dibuang = ", ".join(f"'{x}'" for x in STATUS_DIBUANG)
     sql = f"""
-        SELECT ID, Cabang_FLM, Lokasi, Ops_Start, Ops_End, Durasi_Operasional, Problem, Kategori,
+        SELECT ID, Cabang_FLM, Lokasi, Ops_Start, Ops_End, Ops_Day, Durasi_Operasional, Problem, Kategori,
                {", ".join(KOLOM_WAKTU)}, Down_Time, Down_Time_Over_Tiket, Status_Problem, No_Tiket
         FROM `{TABEL_CLOSING}`
         WHERE UPPER(TRIM(IFNULL(Status_Problem, ''))) NOT IN ({dibuang})
@@ -255,6 +255,7 @@ def ambil_sla(sumber="Salinan"):
         "lokasi": df["Lokasi"].astype("string").str.strip(),
         "ops_start": df["Ops_Start"].astype("string").str.strip(),
         "ops_end": df["Ops_End"].astype("string").str.strip(),
+        "ops_day": df["Ops_Day"].astype("string").str.strip().str.upper(),
         "problem": df["Problem"], "kat_problem": df["Kategori"],
     })
     for c in KOLOM_WAKTU:
@@ -429,6 +430,22 @@ def persen_id(x, desimal=1):
 
 
 # ---------------------------------------------------------------- perhitungan SLA (dipakai Overview & SLA Prediksi)
+# hari operasional per kode Ops Day (0 = Senin ... 6 = Minggu); kode lain / kosong dianggap setiap hari
+HARI_OPS = {"N-S": range(7), "M-F": range(5), "M-S": range(6)}
+
+
+def jumlah_hari_ops(ops_day, periode, sampai):
+    """Return (hari ops sebulan, hari ops dari tgl 1 s.d. `sampai`) untuk tiap mesin."""
+    tgl = pd.date_range(periode.start_time, periode.end_time.normalize(), freq="D")
+    hitung = {}
+    for kode in ops_day.fillna("").unique():
+        hari = set(HARI_OPS.get(kode, range(7)))
+        cocok = tgl.weekday.isin(list(hari))
+        hitung[kode] = (int(cocok.sum()), int(cocok[tgl.date <= sampai].sum()))
+    kode = ops_day.fillna("")
+    return kode.map(lambda k: hitung[k][0]), kode.map(lambda k: hitung[k][1])
+
+
 def hitung_sla(tiket, periode, dari, sampai):
     """Status per WSID yang punya problem DT di rentang [dari, sampai].
     Life time & laju dihitung dari tgl 1 s.d. `sampai` (SLA bulanan), hanya downtime problem DT."""
@@ -444,15 +461,19 @@ def hitung_sla(tiket, periode, dari, sampai):
     dt = di_rentang[di_rentang["status_dt"] == "DT"]                     # hanya WSID dengan problem DT
     s = dt.groupby("wsid").tail(1).set_index("wsid").join(per).join(akum).reset_index()
 
-    menit_ops = s["jam_ops"] * 60 * hari_bulan
+    # jatah & laju memakai HARI OPERASIONAL (Ops Day): M-F tidak dihitung Sabtu-Minggu, M-S tidak Minggu
+    ops_bulan, ops_jalan = jumlah_hari_ops(s["ops_day"], periode, sampai)
+    s["hari_ops_bulan"], s["hari_ops_jalan"] = ops_bulan.astype(float), ops_jalan.astype(float)
+    jalan = s["hari_ops_jalan"].where(s["hari_ops_jalan"] > 0)          # kosong bila belum ada hari ops
+    menit_ops = s["jam_ops"] * 60 * s["hari_ops_bulan"]
     s["total_life_time"] = ((1 - s["target_sla"] / 100) * menit_ops).round()   # kosong bila tanpa target
     s["sisa_life_time"] = s["total_life_time"] - s["downtime_bulan"]
-    s["sla_prediksi"] = ((100 * (1 - s["downtime_bulan"] / hari_jalan * hari_bulan / menit_ops)).clip(lower=0)
+    s["sla_prediksi"] = ((100 * (1 - s["downtime_bulan"] / jalan * s["hari_ops_bulan"] / menit_ops)).clip(lower=0)
                          .where(s["target_sla"].notna()))
-    sisa_hari = hari_bulan - hari_jalan
-    s["laju"] = s["downtime_bulan"] / hari_jalan
-    s["laju_normal"] = s["total_life_time"] / hari_bulan
-    s["batas_ke_depan"] = (s["sisa_life_time"].clip(lower=0) / sisa_hari) if sisa_hari else np.nan
+    sisa_hari = (s["hari_ops_bulan"] - s["hari_ops_jalan"]).where(lambda x: x > 0)
+    s["laju"] = s["downtime_bulan"] / jalan
+    s["laju_normal"] = s["total_life_time"] / s["hari_ops_bulan"]
+    s["batas_ke_depan"] = s["sisa_life_time"].clip(lower=0) / sisa_hari
     ya = lambda kondisi: kondisi.fillna(False).to_numpy(dtype=bool)
     s["status"] = np.select(
         [ya(s["target_sla"].isna()), ya(s["sisa_life_time"] <= 0),
@@ -569,7 +590,7 @@ with st.sidebar:
         st.markdown('<div class="logo">LOGO</div>', unsafe_allow_html=True)
     if "pindah_ke" in st.session_state:            # mis. klik cabang di Overview -> buka SLA Prediksi
         st.session_state["menu"] = st.session_state.pop("pindah_ke")
-    menu = st.radio("Menu", ["Dashboard", "Sisa Lifetime", "Master Data", "Upload Data"], key="menu",
+    menu = st.radio("Menu", ["Overview", "SLA Prediksi", "Master Data", "Upload Data"], key="menu",
                     label_visibility="collapsed")
     st.caption("Sumber data: BigQuery")
 
@@ -736,17 +757,19 @@ elif menu == "SLA Prediksi":
         st.markdown("\n".join(f"- **{k}**: {v}" for k, v in ARTI.items()) + f"""
 
 **Cara hitung** (contoh: mesin 24 jam, target SLA 98%, bulan 31 hari)
-- **Total life time** = jatah downtime sebulan = (100% − target SLA) × jam operasional × jumlah hari
+- **Total life time** = jatah downtime sebulan = (100% − target SLA) × jam operasional × **jumlah hari operasional**
   → 2% × 24 jam × 60 × 31 = **893 menit**.
+- **Hari operasional** mengikuti **Ops Day**: N-S = setiap hari, M-F = Senin–Jumat, M-S = Senin–Sabtu
+  (libur nasional tidak berpengaruh). Contoh M-F di Desember 2026 = 23 hari, bukan 31.
 - **Jumlah Problem** dan **Downtime** = dihitung sesuai rentang tanggal yang dipilih.
 - **Sisa life time, laju, SLA prediksi** selalu dihitung dari **tanggal 1** sampai tanggal akhir rentang,
   karena SLA itu bulanan. Kalau rentang dimulai tanggal 1, angkanya sama persis dengan kolom Downtime.
 - **Sisa life time** = total life time − downtime. Kalau minus, jatah sudah habis.
-- **Laju** = rata-rata downtime per hari sejauh ini = downtime ÷ hari berjalan.
+- **Laju** = rata-rata downtime per hari operasional sejauh ini = downtime ÷ hari operasional yang sudah lewat.
   Contoh hari ke-10, down 400 menit → **40 mnt/hari**.
-- **Laju normal** = batas rata-rata per hari supaya SLA tercapai = total life time ÷ jumlah hari
+- **Laju normal** = batas rata-rata per hari supaya SLA tercapai = total life time ÷ jumlah hari operasional
   → 893 ÷ 31 = **29 mnt/hari**. Laju di atas laju normal ditandai merah.
-- **Batas downtime/hari ke depan** = sisa life time ÷ sisa hari → (893 − 400) ÷ 21 = **23 mnt/hari**.
+- **Batas downtime/hari ke depan** = sisa life time ÷ sisa hari operasional → (893 − 400) ÷ 21 = **23 mnt/hari**.
   Ini maksimal rata-rata downtime per hari mulai sekarang supaya SLA masih tercapai.
 - **SLA prediksi** = perkiraan SLA di akhir bulan bila laju downtime harian tetap seperti sekarang.
 - **Total Downtime** = jumlah Down_Time (menit, dari tabel closingan) semua problem DT di rentang terpilih.
@@ -779,7 +802,7 @@ elif menu == "SLA Prediksi":
         s = s[cocok]
     s = s.sort_values("sisa_life_time", ascending=(urut == URUT[0]), na_position="last")
 
-    kolom = ["cabang", "wsid", "ops_start", "ops_end", "lokasi", "jumlah_problem", "jumlah_dt", "downtime", "total_life_time", "sisa_life_time",
+    kolom = ["cabang", "wsid", "ops_day", "ops_start", "ops_end", "lokasi", "jumlah_problem", "jumlah_dt", "downtime", "total_life_time", "sisa_life_time",
              "target_sla", "sla_prediksi", "laju", "laju_normal", "batas_ke_depan", "status"]
     tampil = s[kolom]
 
@@ -815,6 +838,8 @@ elif menu == "SLA Prediksi":
         st.dataframe(gaya, use_container_width=True, hide_index=True, height=560, column_config={
             # kolom Cabang s.d. Lokasi dibekukan (tetap terlihat saat tabel digeser ke kanan)
             "cabang": kol("Cabang", pinned=True), "wsid": kol("WSID", pinned=True),
+            "ops_day": kol("Ops Day", pinned=True,
+                           help="N-S = setiap hari · M-F = Senin–Jumat · M-S = Senin–Sabtu"),
             "ops_start": kol("Ops Start", pinned=True), "ops_end": kol("Ops End", pinned=True),
             "lokasi": kol("Lokasi", pinned=True),
             "jumlah_problem": kol("Jumlah Problem", help="Jumlah semua problem WSID ini di rentang tanggal terpilih"),
