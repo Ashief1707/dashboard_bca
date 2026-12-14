@@ -81,7 +81,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
 .stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stHeader"]::before,
 .stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stHeader"]::before,
 .stApp:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stHeader"]::before {left:4rem;}
-.st-key-tema {position:fixed; top:0; right:9rem; height:3.75rem; width:auto !important;
+.st-key-tema {position:fixed; top:0; right:18rem; height:3.75rem; width:auto !important;
  display:flex; flex-direction:column; justify-content:center; gap:0; z-index:1000000;}
 .st-key-tema > div, .st-key-tema [data-testid="stElementContainer"] {margin:0 !important;}
 .st-key-tema p, .st-key-tema label {color:#FFF !important; font-weight:600;}
