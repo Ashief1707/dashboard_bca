@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-st.set_page_config(page_title="Cash Out Dashboard", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Dashboard BCA", page_icon="📊", layout="wide")
 
 JUDUL = "Bank Central Asia (BCA)"  # teks di navbar
 LOGO = "logo.png"                  # file logo, taruh satu folder dengan app.py
