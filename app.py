@@ -857,7 +857,7 @@ elif menu == "Sisa LifeTime":
             "target_sla": "Target SLA",
             "total_life_time": kol("Total Life Time", help="Jatah downtime sebulan"),
             "sisa_life_time": kol("Sisa Life Time", help="Total life time − downtime akumulasi"),
-            "sla_prediksi": kol("Sisa LifeTime", help="Perkiraan SLA akhir bulan"),
+            "sla_prediksi": kol("SLA", help="Perkiraan SLA akhir bulan"),
             "status": st.column_config.TextColumn("Status", width="large", help="  \n".join(
                 f"{k}: {v}" for k, v in ARTI.items()))})
 
