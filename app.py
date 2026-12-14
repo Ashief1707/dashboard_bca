@@ -569,7 +569,7 @@ with st.sidebar:
         st.markdown('<div class="logo">LOGO</div>', unsafe_allow_html=True)
     if "pindah_ke" in st.session_state:            # mis. klik cabang di Overview -> buka SLA Prediksi
         st.session_state["menu"] = st.session_state.pop("pindah_ke")
-    menu = st.radio("Menu", ["Overview", "SLA Prediksi", "Master Data", "Upload Data"], key="menu",
+    menu = st.radio("Menu", ["Dashboard", "Sisa Lifetime", "Master Data", "Upload Data"], key="menu",
                     label_visibility="collapsed")
     st.caption("Sumber data: BigQuery")
 
