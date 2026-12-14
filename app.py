@@ -79,6 +79,8 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
 [data-testid="stHeader"]::before {position:absolute; left:2rem; top:50%; transform:translateY(-50%);
  color:#FFF; font-size:20px; font-weight:800; white-space:nowrap; transition:left .2s;}
 [data-testid="stHeader"] * {color:#FFF;}
+/* sembunyikan tombol bawaan Streamlit Cloud (Share, bintang, edit, GitHub) */
+[data-testid="stToolbarActions"], [data-testid="stAppDeployButton"] {display:none !important;}
 /* sidebar tertutup: geser judul supaya tidak menabrak tombol panah (berbagai versi Streamlit) */
 .stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stHeader"]::before,
 .stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stHeader"]::before,
