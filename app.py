@@ -1,3 +1,4 @@
+import datetime
 import os
 import re
 from statistics import NormalDist
@@ -7,9 +8,10 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-st.set_page_config(page_title="Dashboard BCA", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Cash Out Dashboard", page_icon="📊", layout="wide")
 
 JUDUL = "Bank Central Asia (BCA)"  # teks di navbar
+JUDUL_PENDEK = "BCA"                # teks navbar di layar HP
 LOGO = "logo.png"                  # file logo, taruh satu folder dengan app.py
 
 TERANG = dict(bg="#F5F7FB", card="#FFFFFF", border="#E8ECF3", text="#0F172A", muted="#475569",
@@ -25,6 +27,7 @@ T = GELAP if gelap else TERANG
 st.markdown(f"""<style>
 :root {{{"".join(f"--{k}:{v};" for k, v in T.items())}}}
 [data-testid="stHeader"]::before {{content:"{JUDUL}";}}
+@media (max-width: 640px) {{ [data-testid="stHeader"]::before {{content:"{JUDUL_PENDEK}";}} }}
 {'[data-testid="stDataFrame"] {filter:invert(.9) hue-rotate(180deg);}' if gelap else ''}
 </style>""", unsafe_allow_html=True)
 
@@ -81,7 +84,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
 .stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stHeader"]::before,
 .stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stHeader"]::before,
 .stApp:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stHeader"]::before {left:4rem;}
-.st-key-tema {position:fixed; top:0; right:20rem; height:3.75rem; width:auto !important;
+.st-key-tema {position:fixed; top:0; left:22rem; height:3.75rem; width:auto !important;
  display:flex; flex-direction:column; justify-content:center; gap:0; z-index:1000000;}
 .st-key-tema > div, .st-key-tema [data-testid="stElementContainer"] {margin:0 !important;}
 .st-key-tema p, .st-key-tema label {color:#FFF !important; font-weight:600;}
@@ -89,6 +92,40 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
 .block-container {padding:4.5rem 2rem 2.5rem !important;}
 .stApp h1 {padding-top:0; font-size:32px;}
 .stApp h1 a {display:none;}
+
+/* ---------------- responsif: tablet & HP ---------------- */
+.st-key-kartu_ov [data-testid="stHorizontalBlock"], .st-key-kartu_sla [data-testid="stHorizontalBlock"],
+.st-key-kartu_upload [data-testid="stHorizontalBlock"], .st-key-filter_sla [data-testid="stHorizontalBlock"] {
+ flex-wrap:wrap !important; gap:.75rem !important;}
+@media (max-width: 1024px) {
+ [data-testid="stHeader"]::before {font-size:17px;}
+ /* toggle dark mode pindah ke atas konten (tidak menabrak tombol navbar) */
+ .st-key-tema {position:static !important; height:auto !important; align-items:flex-end !important;
+  margin-bottom:-.5rem;}
+ .st-key-tema p, .st-key-tema label {color:var(--text) !important;}
+ .block-container {padding:4.5rem 1.25rem 2rem !important;}
+ .st-key-kartu_ov [data-testid="stColumn"], .st-key-kartu_ov [data-testid="column"] {
+  flex:1 1 calc(33.33% - .75rem) !important; min-width:calc(33.33% - .75rem) !important;}
+ .st-key-kartu_sla [data-testid="stColumn"], .st-key-kartu_sla [data-testid="column"],
+ .st-key-kartu_upload [data-testid="stColumn"], .st-key-kartu_upload [data-testid="column"],
+ .st-key-filter_sla [data-testid="stColumn"], .st-key-filter_sla [data-testid="column"] {
+  flex:1 1 calc(50% - .75rem) !important; min-width:calc(50% - .75rem) !important;}
+ .mid {font-size:26px;}
+}
+@media (max-width: 640px) {
+ [data-testid="stHeader"]::before {font-size:16px;}
+ .block-container {padding:4.25rem .75rem 2rem !important;}
+ .stApp h1 {font-size:24px;}
+ .card {padding:14px; border-radius:12px;}
+ .mid {font-size:22px;}
+ .label {font-size:12px;}
+ .st-key-kartu_ov [data-testid="stColumn"], .st-key-kartu_ov [data-testid="column"],
+ .st-key-kartu_sla [data-testid="stColumn"], .st-key-kartu_sla [data-testid="column"],
+ .st-key-kartu_upload [data-testid="stColumn"], .st-key-kartu_upload [data-testid="column"] {
+  flex:1 1 calc(50% - .75rem) !important; min-width:calc(50% - .75rem) !important;}
+ .st-key-filter_sla [data-testid="stColumn"], .st-key-filter_sla [data-testid="column"] {
+  flex:1 1 100% !important; min-width:100% !important;}
+}
 </style>""", unsafe_allow_html=True)
 
 BULAN = ["Semua", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
@@ -278,6 +315,63 @@ def ambil_sla(sumber="Salinan"):
     t = t.drop(columns=["kunci"]).sort_values("Time_Problem_Start").reset_index(drop=True)
     t.attrs["tiket_dobel"] = tiket_dobel
     return t
+
+
+# ---------------------------------------------------------------- upload data closingan (.xls / .xlsx)
+# Kolom A s.d. AZ di file closing (urut), dipetakan ke nama kolom tabel clossingan. Data mulai baris 4.
+KOLOM_EXCEL = [
+    "No", "Cabang_CR", "Cabang_FLM", "Bank", "ID", "Lokasi", "Ops_Start", "Ops_End", "Ops_Day",
+    "Durasi_Operasional", "Tipe_Mesin", "Sektor_FLM", "TL_FLM", "Problem", "Kategori", "No_Reff",
+    "Time_Problem_Start", "Time_Problem_Finish", "Time_Close", "Time_Input_Problem", "Time_FLM_1_Pick",
+    "Time_FLM_2_Pick", "Time_FLM_Tiba", "Down_Time", "Down_Time_Over_Tiket", "Respon_Time_FLM",
+    "Respon_Time_Real", "Staff_FLM_1", "Staff_FLM_2", "Force_Replenish", "Online_Gasper", "Open_Brangkas",
+    "Islock", "Aktivitas_FLM", "Keterangan_Monitoring", "Jam_Over", "Jam_Selesai_Over", "Status_Problem",
+    "Type_Problem", "Eskalasi", "User_Input", "User_Close", "Konfirmasi", "Detail_Problem", "Type_Closing",
+    "Check_In_Type", "Status_Delete", "User_Delete", "Time_Delete", "Status", "Activity", "No_Tiket"]
+BARIS_DATA = 4                                  # baris pertama data di Excel (1 = baris paling atas)
+KOLOM_JAM = ("Ops_Start", "Ops_End")            # cukup jam:menit
+TABEL_UPLOAD = TABEL_CLOSING + "_upload"        # tabel sementara untuk proses upload
+
+
+def format_periode(waktu):
+    """Kolom Periode diisi dari bulan Time_Problem_Start, mis. 'Desember 2026'."""
+    return waktu.map(lambda w: f"{BULAN[w.month]} {w.year}" if pd.notna(w) else None)
+
+
+def ke_teks(v, kolom):
+    """Nilai sel Excel -> teks seperti data clossingan yang sudah ada di BigQuery."""
+    if v is None or (isinstance(v, float) and np.isnan(v)) or (isinstance(v, str) and not v.strip()):
+        return None
+    if isinstance(v, (pd.Timestamp, datetime.datetime)):
+        return v.strftime("%H:%M") if kolom in KOLOM_JAM else v.strftime("%d/%m/%Y %H:%M")
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def baca_closing(file):
+    """Baca file closing: kolom A–AZ mulai baris 4. Return (DataFrame teks, info)."""
+    mentah = pd.read_excel(file, header=None, dtype=object,
+                           engine="xlrd" if file.name.lower().endswith(".xls") else "openpyxl")
+    if mentah.shape[1] < len(KOLOM_EXCEL):
+        raise ValueError(f"File hanya punya {mentah.shape[1]} kolom, butuh minimal {len(KOLOM_EXCEL)} (A–AZ).")
+    judul_az = " ".join(str(x) for x in mentah.iloc[:BARIS_DATA - 1, len(KOLOM_EXCEL) - 1].dropna())
+    data = mentah.iloc[BARIS_DATA - 1:, :len(KOLOM_EXCEL)].copy()
+    data.columns = KOLOM_EXCEL
+    for c in KOLOM_EXCEL:
+        data[c] = [ke_teks(v, c) for v in data[c]]
+    data = data.dropna(how="all")
+    info = {"terbaca": len(data), "cek_judul": "TIKET" in judul_az.upper()}
+    tanpa = data["No_Tiket"].isna()
+    info["tanpa_tiket"] = int(tanpa.sum())
+    data = data[~tanpa]
+    # No Tiket dobel di dalam file: ambil yang downtime-nya paling tinggi
+    dt = pd.to_numeric(data["Down_Time"], errors="coerce").fillna(0)
+    data = data.assign(_dt=dt).sort_values("_dt", ascending=False, kind="stable")
+    info["dobel_file"] = int(data["No_Tiket"].duplicated().sum())
+    data = data.drop_duplicates("No_Tiket").drop(columns="_dt").sort_index()
+    data.insert(0, "Periode", format_periode(ke_waktu(data["Time_Problem_Start"])))
+    return data.reset_index(drop=True), info
 
 
 # ---------------------------------------------------------------- status & batas sigma
@@ -478,7 +572,7 @@ with st.sidebar:
         st.markdown('<div class="logo">LOGO</div>', unsafe_allow_html=True)
     if "pindah_ke" in st.session_state:            # mis. klik cabang di Overview -> buka SLA Prediksi
         st.session_state["menu"] = st.session_state.pop("pindah_ke")
-    menu = st.radio("Menu", ["Overview", "SLA Prediksi", "Master Data"], key="menu",
+    menu = st.radio("Menu", ["Overview", "SLA Prediksi", "Master Data", "Upload Data"], key="menu",
                     label_visibility="collapsed")
     st.caption("Sumber data: BigQuery")
 
@@ -504,7 +598,8 @@ if menu == "Overview":
     dl = lambda kunci, naik_baik=True, satuan="": delta_html(r[kunci], rl[kunci] if rl else None,
                                                               nama_lalu, naik_baik, satuan)
 
-    k = st.columns(5)
+    with st.container(key="kartu_ov"):
+        k = st.columns(5)
     catatan = f"<br>{r['tanpa']} WSID tanpa target tidak dihitung" if r["tanpa"] else ""
     k[0].markdown(kartu_html(f"Total WSID bermasalah · {teks_rentang(dari, sampai)}", angka_id(r["total"]),
                              (dl("total", None) or "WSID dengan problem DT") + catatan, biru=True),
@@ -616,7 +711,8 @@ elif menu == "SLA Prediksi":
     st.session_state["status_sla"] = [x for x in st.session_state.get("status_sla", []) if x in STATUS]
     ingat("urut_sla", URUT[0], URUT)
 
-    a, b, c, d, e = st.columns([1.1, 1.3, 1.5, 1.6, 1.3])
+    with st.container(key="filter_sla"):
+        a, b, c, d, e = st.columns([1.1, 1.3, 1.5, 1.6, 1.3])
     periode, dari, sampai = pilih_periode(tiket, a, b)
     cari = c.text_input("Cari", key="cari_sla", placeholder="WSID, cabang atau lokasi…")
     status = d.multiselect("Status", STATUS, key="status_sla", placeholder="Semua status",
@@ -628,7 +724,8 @@ elif menu == "SLA Prediksi":
     tanpa_target = int(s["target_sla"].isna().sum())
     teks_rentang_ = teks_rentang(dari, sampai)
 
-    k = st.columns(4)
+    with st.container(key="kartu_sla"):
+        k = st.columns(4)
     k[0].markdown(kartu_html(f"WSID bermasalah · {teks_rentang_}", angka_id(len(s)),
                              f"{angka_id(int((di_rentang['status_dt'] == 'DT').sum()))} problem DT di rentang ini",
                              biru=True), unsafe_allow_html=True)
@@ -734,6 +831,67 @@ elif menu == "SLA Prediksi":
             "sla_prediksi": kol("SLA Prediksi", help="Perkiraan SLA akhir bulan"),
             "status": st.column_config.TextColumn("Status", width="large", help="  \n".join(
                 f"{k}: {v}" for k, v in ARTI.items()))})
+
+elif menu == "Upload Data":
+    from google.cloud import bigquery
+    client = klien_bq()
+    if "pesan_upload" in st.session_state:
+        st.success(st.session_state.pop("pesan_upload"))
+    st.markdown("Upload file **closing FLM** (`.xls` / `.xlsx`). Yang diambil kolom **A–AZ** (sampai No Tiket), "
+                f"mulai **baris {BARIS_DATA}**. Kolom Periode diisi otomatis dari Time Problem Start. "
+                "Tiket yang **No Tiket-nya sudah ada** di BigQuery akan **diganti** dengan data dari file ini.")
+    file = st.file_uploader("File closing", type=["xls", "xlsx"], key="file_closing")
+    if file:
+        try:
+            data, info = baca_closing(file)
+        except Exception as e:
+            st.error(f"File tidak bisa dibaca: {e}")
+            st.stop()
+        if not info["cek_judul"]:
+            st.warning("Judul kolom AZ di file ini bukan 'NO TIKET'. Pastikan format file sama seperti biasanya.")
+        ada = client.query(f"SELECT DISTINCT No_Tiket FROM `{TABEL_CLOSING}`").to_dataframe(
+            create_bqstorage_client=False)["No_Tiket"].astype("string").str.strip()
+        sudah = data["No_Tiket"].isin(set(ada.dropna()))
+        periode = data["Periode"].dropna().unique().tolist()
+
+        with st.container(key="kartu_upload"):
+            k = st.columns(4)
+        k[0].markdown(kartu_html("Baris terbaca", angka_id(info["terbaca"]), file.name, biru=True),
+                      unsafe_allow_html=True)
+        k[1].markdown(kartu_html("Tiket baru", angka_id(int((~sudah).sum())), "akan ditambahkan"),
+                      unsafe_allow_html=True)
+        k[2].markdown(kartu_html("Tiket sudah ada", angka_id(int(sudah.sum())), "akan diganti data baru"),
+                      unsafe_allow_html=True)
+        k[3].markdown(kartu_html("Dilewati", angka_id(info["tanpa_tiket"] + info["dobel_file"]),
+                                 f"{info['tanpa_tiket']} tanpa No Tiket · {info['dobel_file']} dobel di file"),
+                      unsafe_allow_html=True)
+        st.caption("Periode di file: " + (", ".join(periode) if periode else "-"))
+        with st.container(border=True, key="kotak_preview_upload"):
+            st.markdown("**Pratinjau 20 baris pertama** (sudah dalam format BigQuery)")
+            st.dataframe(data.head(20), hide_index=True, use_container_width=True)
+
+        if st.button(f"⬆️ Upload {angka_id(len(data))} tiket ke BigQuery", type="primary",
+                     disabled=data.empty, key="upload_closing"):
+            with st.spinner("Mengupload ke BigQuery…"):
+                schema = client.get_table(TABEL_CLOSING).schema
+                susun = pd.DataFrame({f.name: data[f.name] if f.name in data.columns else None for f in schema})
+                cfg = bigquery.LoadJobConfig(schema=schema, write_disposition="WRITE_TRUNCATE")
+                client.load_table_from_dataframe(susun, TABEL_UPLOAD, job_config=cfg).result()
+                # satu perintah: buang tiket lama yang No Tiket-nya ada di file, lalu gabung dengan data baru
+                # (tanpa DELETE, jadi tetap jalan di BigQuery sandbox; kalau gagal, tabel lama tidak berubah)
+                client.query(f"""
+                    CREATE OR REPLACE TABLE `{TABEL_CLOSING}` AS
+                    SELECT * FROM `{TABEL_CLOSING}` AS c
+                    WHERE NOT EXISTS (SELECT 1 FROM `{TABEL_UPLOAD}` AS u WHERE u.No_Tiket = c.No_Tiket)
+                    UNION ALL
+                    SELECT * FROM `{TABEL_UPLOAD}`
+                """).result()
+            st.cache_data.clear()
+            st.session_state["pesan_upload"] = (f"{angka_id(len(data))} tiket terupload "
+                                                f"({angka_id(int((~sudah).sum()))} baru, "
+                                                f"{angka_id(int(sudah.sum()))} diganti).")
+            st.session_state.pop("file_closing", None)
+            st.rerun()
 
 elif menu == "Master Data":
     from google.cloud import bigquery
