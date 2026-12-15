@@ -764,9 +764,14 @@ if menu == "Dashboard":
                          if rp["total"] else ""})
         tren = pd.DataFrame(tren)
         fig = px.area(tren, x="bulan", y="persen", markers=True, text="label")
+                # label titik pertama condong ke kanan, terakhir ke kiri, supaya tidak terpotong di tepi
+        posisi = ["top center"] * len(tren)
+        if len(tren) > 1:
+            posisi[0], posisi[-1] = "top right", "top left"
         fig.update_traces(line=dict(color=T["aksen"], width=3, shape="spline"), marker=dict(size=9),
-                          fillcolor="rgba(59,130,246,0.16)", textposition="top center", cliponaxis=False)
-        fig.update_xaxes(type="category")
+                          fillcolor="rgba(59,130,246,0.16)", textposition=posisi, cliponaxis=False)
+        # ruang kosong di kiri-kanan sumbu X
+        fig.update_xaxes(type="category", range=[-0.4, len(tren) - 0.6])
         fig.update_yaxes(range=[0, 112], gridcolor=T["grid"], ticksuffix="%")
         grafik(fig, "Tren persentase tercapai", 380, sub="per bulan · label = persentase & level sigma")
     with kanan:
