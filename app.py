@@ -439,9 +439,9 @@ def baca_closing(file):
 # ---------------------------------------------------------------- status & batas sigma
 STATUS = ["🔴 Life time habis", "🟡 Warning", "🟢 Aman", "⚪ Tanpa target"]
 ARTI = {
-    "🔴 Life time habis": "Downtime bulan ini sudah melebihi jatah (total life time). SLA bulan ini pasti gagal.",
+    "🔴 Life time habis": "Downtime bulan ini sudah melebihi total life time.",
     "🟡 Warning": "Sisa life time ≤ 50% dari total life time.",
-    "🟢 Aman": "Sisa jatah masih lebih dari setengah. Sisa life time > 50% dari total life time.",
+    "🟢 Aman": "Sisa life time > 50% dari total life time.",
     "⚪ Tanpa target": "WSID tidak ditemukan di sla_bca_raw, jadi life time dan SLA tidak bisa dihitung.",
 }
 TABEL_SIGMA = f"{PROJECT}.dashboard_analitik.setting_sigma"   # batas persentase tiap level sigma
