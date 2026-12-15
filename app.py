@@ -709,6 +709,8 @@ def grafik(fig, judul, tinggi=400, pilih=None, legenda_bawah=False, sub=""):
 
 # palet biru (gelap -> terang), senada dengan tema biru-putih
 PALET = ["#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD", "#BFDBFE", "#DBEAFE", "#CBD5E1"]
+# warna donut: tetap nuansa dingin (biru) tapi tiap irisan jelas beda; "Lainnya" abu-abu
+PALET_DONUT = ["#1E3A8A", "#3B82F6", "#0EA5E9", "#14B8A6", "#6366F1", "#93C5FD", "#94A3B8"]
 
 
 def cek_kosong(df):
@@ -802,6 +804,18 @@ if menu == "Dashboard":
                              persen=(r["level"] or 0) / max(batas_sigma["Sigma"].max(), 1), warna_bar="#1D4ED8",
                              ikon="piala", delta=dl("level")), unsafe_allow_html=True)
 
+    # penjelasan level sigma: tepat di bawah kartu KPI
+    with st.expander("ℹ️ Persentase berapa masuk sigma berapa?"):
+        tb = batas_sigma.copy()
+        tb["Posisi sekarang"] = np.where(tb["Sigma"] == r["level"], "✅ di sini", "")
+        st.markdown(f"Persentase sigma **{persen_id(r['persen'] / 100, 2)}** masuk **{teks_sigma(r['level'], True)}**. "
+                    "Level sigma = level tertinggi yang persentase minimalnya terpenuhi."
+                    if r["total"] else "Belum ada WSID yang bisa dinilai.")
+        st.dataframe(tb, hide_index=True, use_container_width=True, column_config={
+            "Sigma": st.column_config.NumberColumn("Sigma", format="Sigma %d"),
+            "Persen_Minimal": st.column_config.NumberColumn("Persentase minimal", format="%.4f%%")})
+        st.caption("Batas ini bisa diubah di menu **Master Data → Batas Sigma**.")
+
     # ---- baris 2: tren (lebar) + donut problem DT
     kiri, kanan = st.columns([1.75, 1])
     with kiri:
@@ -826,12 +840,23 @@ if menu == "Dashboard":
         if len(kat) > 6:
             kat = pd.concat([kat.head(6), pd.Series({"Lainnya": kat.iloc[6:].sum()})])
         kat = kat.rename_axis("kategori").reset_index(name="jumlah")
-        fig = px.pie(kat, names="kategori", values="jumlah", hole=0.7, color_discrete_sequence=PALET)
+        # legend: nama problem + persentase, mis. "COMM (31,1%)"
+        kat["label"] = [f"{k} ({v / max(kat['jumlah'].sum(), 1) * 100:.1f}%)".replace(".", ",")
+                        for k, v in zip(kat["kategori"], kat["jumlah"])]
+        warna = {lb: ("#94A3B8" if k == "Lainnya" else PALET_DONUT[i % 6])
+                 for i, (k, lb) in enumerate(zip(kat["kategori"], kat["label"]))}
+        fig = px.pie(kat, names="label", values="jumlah", hole=0.7, color="label", color_discrete_map=warna)
         fig.update_traces(textinfo="none", sort=False, marker=dict(line=dict(color="rgba(255,255,255,0.6)", width=2)),
                           hovertemplate="%{label}: %{value} (%{percent})<extra></extra>")
         fig.add_annotation(text=f"<b>{angka_id(len(dt))}</b><br>problem DT", showarrow=False,
                            font=dict(size=18, color=T["text"]))
         grafik(fig, "Problem DT terbanyak", 380, legenda_bawah=True, sub=teks_rentang(dari, sampai))
+        # rincian semua kategori: tepat di bawah donut
+        with st.expander(f"📋 Semua kategori problem DT ({len(kat_lengkap)} kategori)"):
+            st.dataframe(kat_lengkap, hide_index=True, use_container_width=True, height=250, column_config={
+                "kategori": "Kategori", "jumlah": "Jumlah problem DT",
+                "persen": st.column_config.ProgressColumn("% dari total", format="%.1f%%", min_value=0,
+                                                          max_value=100)})
 
     # ---- baris 3: top 10 cabang + rekap per cabang
     dinilai = s[s["status"] != STATUS[3]]
@@ -865,25 +890,6 @@ if menu == "Dashboard":
                 "cabang": "Cabang", "total": "Total WSID", "capai": "Tercapai", "gagal": "Tidak tercapai",
                 "persen": st.column_config.ProgressColumn("% Tercapai", format="%.1f%%", min_value=0, max_value=100)})
 
-    # ---- detail tambahan (bisa dibuka-tutup)
-    d1, d2 = st.columns(2)
-    with d1:
-        with st.expander("ℹ️ Persentase berapa masuk sigma berapa?"):
-            tb = batas_sigma.copy()
-            tb["Posisi sekarang"] = np.where(tb["Sigma"] == r["level"], "✅ di sini", "")
-            st.markdown(f"Persentase sigma **{persen_id(r['persen'] / 100, 2)}** masuk **{teks_sigma(r['level'], True)}**. "
-                        "Level sigma = level tertinggi yang persentase minimalnya terpenuhi."
-                        if r["total"] else "Belum ada WSID yang bisa dinilai.")
-            st.dataframe(tb, hide_index=True, use_container_width=True, column_config={
-                "Sigma": st.column_config.NumberColumn("Sigma", format="Sigma %d"),
-                "Persen_Minimal": st.column_config.NumberColumn("Persentase minimal", format="%.4f%%")})
-            st.caption("Batas ini bisa diubah di menu **Master Data → Batas Sigma**.")
-    with d2:
-        with st.expander(f"📋 Semua kategori problem DT ({len(kat_lengkap)} kategori)"):
-            st.dataframe(kat_lengkap, hide_index=True, use_container_width=True, height=250, column_config={
-                "kategori": "Kategori", "jumlah": "Jumlah problem DT",
-                "persen": st.column_config.ProgressColumn("% dari total", format="%.1f%%", min_value=0,
-                                                          max_value=100)})
     if r["tanpa"]:
         st.caption(f"⚠️ {r['tanpa']} WSID belum punya Target SLA dan tidak dihitung. "
                    "Isi targetnya di menu Master Data → Target SLA.")
