@@ -155,7 +155,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 .st-key-kartu_upload [data-testid="stHorizontalBlock"], .st-key-filter_sla [data-testid="stHorizontalBlock"] {
  flex-wrap:wrap !important; gap:.9rem !important;}
 @media (max-width: 1024px) {
- .block-container {padding:3.5rem 1.25rem 2rem !important;}
+ .block-container {padding:1.5rem 1.25rem 2rem !important;}
  .st-key-kartu_ov [data-testid="stColumn"], .st-key-kartu_ov [data-testid="column"] {
   flex:1 1 calc(33.33% - .9rem) !important; min-width:calc(33.33% - .9rem) !important;}
  .st-key-kartu_sla [data-testid="stColumn"], .st-key-kartu_sla [data-testid="column"],
@@ -165,7 +165,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
  .mid {font-size:26px;}
 }
 @media (max-width: 640px) {
- .block-container {padding:3.75rem .75rem 2rem !important;}
+ .block-container {padding:3rem .75rem 2rem !important;}
  .hero-t {font-size:26px;}
  .st-key-tema {margin-bottom:-.25rem;}        /* di HP toggle di atas judul, bukan sejajar */
  .card {padding:14px 16px; border-radius:18px;}
