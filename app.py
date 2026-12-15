@@ -16,17 +16,17 @@ SUBJUDUL = "SLA Monitoring"         # teks kecil di bawah nama
 LOGO = "logo.png"                   # file logo, taruh satu folder dengan app.py
 
 # tema kaca (glassmorphism ala iOS)
-TERANG = dict(bg="#E9EEFB", kaca="rgba(255,255,255,0.38)", kaca_kuat="rgba(255,255,255,0.72)",
-              garis="rgba(255,255,255,0.85)", border="rgba(15,23,42,0.07)", text="#0F172A", muted="#5B6474",
+TERANG = dict(bg="#FFFFFF", kaca="#FFFFFF", kaca_kuat="#FFFFFF",
+              garis="rgba(15,23,42,0.08)", border="rgba(15,23,42,0.07)", text="#0F172A", muted="#5B6474",
               grid="rgba(15,23,42,0.07)", aktif="rgba(37,99,235,0.12)", aksen="#2563EB",
-              bayang="rgba(30,41,90,0.12)", blob1="rgba(59,130,246,0.55)", blob2="rgba(168,85,247,0.42)",
-              blob3="rgba(14,165,233,0.45)", blob4="rgba(244,114,182,0.30)", ikon="rgba(37,99,235,0.12)",
+              bayang="rgba(15,23,42,0.06)", blob1="rgba(59,130,246,0.45)", blob2="rgba(147,197,253,0.60)",
+              blob3="rgba(37,99,235,0.30)", blob4="rgba(191,219,254,0.70)", ikon="rgba(37,99,235,0.12)",
               kilau="rgba(255,255,255,0.22)", kilau_tepi="rgba(255,255,255,0.55)")
-GELAP = dict(bg="#070B18", kaca="rgba(30,41,70,0.38)", kaca_kuat="rgba(30,41,70,0.80)",
+GELAP = dict(bg="#0B1220", kaca="#111A2E", kaca_kuat="#16213A",
              garis="rgba(255,255,255,0.09)", border="rgba(255,255,255,0.08)", text="#E8ECF4", muted="#9AA6BC",
              grid="rgba(255,255,255,0.07)", aktif="rgba(96,165,250,0.16)", aksen="#60A5FA",
-             bayang="rgba(0,0,0,0.40)", blob1="rgba(37,99,235,0.55)", blob2="rgba(147,51,234,0.45)",
-             blob3="rgba(6,182,212,0.35)", blob4="rgba(236,72,153,0.25)", ikon="rgba(96,165,250,0.16)",
+             bayang="rgba(0,0,0,0.40)", blob1="rgba(37,99,235,0.55)", blob2="rgba(59,130,246,0.35)",
+             blob3="rgba(29,78,216,0.45)", blob4="rgba(96,165,250,0.25)", ikon="rgba(96,165,250,0.16)",
              kilau="rgba(255,255,255,0.05)", kilau_tepi="rgba(255,255,255,0.12)")
 
 # tema dibaca dari toggle dark mode (widget-nya dibuat di atas judul halaman, lihat judul_halaman)
@@ -44,15 +44,8 @@ st.markdown("""<style>
 html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp input {
  font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif;}
 
-/* latar "wallpaper": gelembung warna besar di belakang kaca (supaya efek kaca terlihat) */
+/* latar polos (tanpa corak) */
 .stApp {color:var(--text); background:var(--bg);}
-.stApp::before {content:""; position:fixed; inset:-10%; z-index:0; pointer-events:none;
- background:
-  radial-gradient(28rem 28rem at 12% 8%, var(--blob1), transparent 70%),
-  radial-gradient(26rem 26rem at 88% 12%, var(--blob2), transparent 70%),
-  radial-gradient(30rem 30rem at 70% 75%, var(--blob3), transparent 70%),
-  radial-gradient(24rem 24rem at 25% 85%, var(--blob4), transparent 70%);
- filter:blur(30px);}
 /* lapisan bawaan Streamlit jangan menutupi latar */
 [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stMainBlockContainer"], .main,
 [data-testid="stBottom"], [data-testid="stBottomBlockContainer"] {background:transparent !important;}
@@ -86,7 +79,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 .brand {display:flex; align-items:center; gap:12px; margin:-2.2rem 0 1.6rem;}
 .brand img, .brand .ikon-brand {width:44px; height:44px; border-radius:14px; object-fit:contain;}
 .brand .ikon-brand {display:flex; align-items:center; justify-content:center; color:#fff !important;
- background:linear-gradient(135deg,#2563EB,#06B6D4); font-weight:800; font-size:15px;}
+ background:linear-gradient(135deg,#1D4ED8,#3B82F6); font-weight:800; font-size:15px;}
 .brand .nama {font-size:17px; font-weight:800; color:var(--text) !important; line-height:1.15;}
 .brand .sub {font-size:12px; color:var(--muted) !important;}
 /* menu: radio tanpa bulatan, item membulat, yang aktif menyala */
@@ -109,7 +102,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 
 /* kartu KPI */
 .card {border-radius:22px; padding:20px 22px; margin-bottom:8px; color:var(--text); position:relative;}
-.card.blue {background:linear-gradient(135deg, rgba(37,99,235,0.92), rgba(6,182,212,0.85)) !important; color:#fff;
+.card.blue {background:linear-gradient(135deg, rgba(29,78,216,0.95), rgba(59,130,246,0.88)) !important; color:#fff;
  border-color:rgba(255,255,255,0.35) !important;}
 .card.blue .label, .card.blue .mid, .card.blue span {color:#fff !important;}
 .card .ikon {position:absolute; top:18px; right:18px; width:40px; height:40px; border-radius:50%;
@@ -141,7 +134,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 [data-baseweb="popover"] ul, [data-baseweb="popover"] li, [data-baseweb="menu"],
 [data-baseweb="calendar"], [data-baseweb="calendar"] * {background-color:var(--kaca_kuat); color:var(--text);}
 .stApp button[kind="primary"], .stApp [data-testid="stBaseButton-primary"] {border-radius:14px;
- background:linear-gradient(135deg,#2563EB,#06B6D4); border:0;}
+ background:linear-gradient(135deg,#1D4ED8,#3B82F6); border:0;}
 .stApp button[kind="secondary"], .stApp [data-testid="stBaseButton-secondary"] {border-radius:14px;
  background:var(--kaca_kuat); border:1px solid var(--border);}
 .stApp [data-baseweb="tab-list"] {gap:6px;}
@@ -656,8 +649,8 @@ def grafik(fig, judul, tinggi=400, pilih=None, legenda_bawah=False, sub=""):
         st.plotly_chart(fig, **opsi)
 
 
-# palet biru-ungu lembut (senada dengan kaca)
-PALET = ["#1D4ED8", "#3B82F6", "#60A5FA", "#0EA5E9", "#38BDF8", "#7C3AED", "#A78BFA", "#C4B5FD", "#CBD5E1"]
+# palet biru (gelap -> terang), senada dengan tema biru-putih
+PALET = ["#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD", "#BFDBFE", "#DBEAFE", "#CBD5E1"]
 
 
 def cek_kosong(df):
@@ -748,7 +741,7 @@ if menu == "Dashboard":
                              "tercapai ÷ total", persen=rasio, ikon="persen", delta=dl("persen", True, "%")),
                   unsafe_allow_html=True)
     k[4].markdown(kartu_html("Level sigma", teks_sigma(r["level"], html=True), "lihat batas sigma di bawah",
-                             persen=(r["level"] or 0) / max(batas_sigma["Sigma"].max(), 1), warna_bar="#8B5CF6",
+                             persen=(r["level"] or 0) / max(batas_sigma["Sigma"].max(), 1), warna_bar="#1D4ED8",
                              ikon="piala", delta=dl("level")), unsafe_allow_html=True)
 
     # ---- baris 2: tren (lebar) + donut problem DT
@@ -801,7 +794,7 @@ if menu == "Dashboard":
         fig = px.bar(top, y="cabang", x="gagal", orientation="h", text="gagal",
                      hover_data={"total": True, "cabang": False},
                      labels={"gagal": "Tidak tercapai", "total": "Total WSID"})
-        fig.update_traces(marker_color="#F87171", textposition="outside", cliponaxis=False, width=0.55)
+        fig.update_traces(marker_color="#3B82F6", textposition="outside", cliponaxis=False, width=0.55)
         fig.update_layout(barcornerradius=8, clickmode="event+select")
         fig.update_yaxes(categoryorder="total ascending")
         fig.update_xaxes(visible=False)
