@@ -63,7 +63,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
  box-shadow:0 12px 34px var(--bayang), inset 0 1px 0 var(--kilau_tepi), inset 0 -1px 0 rgba(255,255,255,0.06);}
 
 /* navbar transparan; tombol bawaan Streamlit Cloud disembunyikan */
-[data-testid="stHeader"] {background:transparent; position:absolute;}
+[data-testid="stHeader"] {background:transparent; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);}
 [data-testid="stHeader"] * {color:var(--text);}
 [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"] {display:none !important;}
 [data-testid="stHeader"]::before {position:absolute; left:4rem; top:50%; transform:translateY(-50%);
@@ -848,7 +848,6 @@ elif menu == "Sisa LifeTime":
     with st.container(key="filter_sla"):
         a, b, c, d, e = st.columns([1.1, 1.3, 1.5, 1.6, 1.3])
     periode, dari, sampai = pilih_periode(tiket, a, b)
-    cari = c.text_input("Cari", key="cari_sla", placeholder="WSID, cabang atau lokasi…")
     status = d.multiselect("Status", STATUS, key="status_sla", placeholder="Semua status",
                            help="Bisa pilih lebih dari 1. Kosongkan untuk menampilkan semua.\n\n" +
                                 "\n\n".join(f"**{k}**: {v}" for k, v in ARTI.items()))
@@ -905,9 +904,11 @@ elif menu == "Sisa LifeTime":
                             key=lambda v: (v.startswith("Tanpa"), -float(v[:-1]) if v.endswith("%") else 0))
     st.session_state["target_sla_filter"] = [x for x in st.session_state.get("target_sla_filter", [])
                                              if x in pilihan_target]
+    # filter Target SLA di baris atas (kolom ke-3); kotak Cari di bawah info status
+    pilih_target = c.multiselect("Target SLA", pilihan_target, key="target_sla_filter",
+                                 placeholder="Semua target", help="Bisa pilih lebih dari 1.")
     f1, _ = st.columns([2, 3])
-    pilih_target = f1.multiselect("Filter Target SLA", pilihan_target, key="target_sla_filter",
-                                  placeholder="Semua target", help="Bisa pilih lebih dari 1.")
+    cari = f1.text_input("Cari", key="cari_sla", placeholder="WSID, cabang atau lokasi…")
 
     if cari:
         kolom_cari = ["wsid", "cabang", "lokasi"]
