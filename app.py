@@ -8,122 +8,177 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-st.set_page_config(page_title="Dashboard BCA", page_icon="📊", layout="wide")
+st.set_page_config(page_title="BCA SLA Monitoring", page_icon="📊", layout="wide")
 
-JUDUL = "Bank Central Asia (BCA)"  # teks di navbar
-JUDUL_PENDEK = "BCA"                # teks navbar di layar HP
-LOGO = "logo.png"                  # file logo, taruh satu folder dengan app.py
+JUDUL = "Bank Central Asia (BCA)"   # nama di sidebar
+JUDUL_PENDEK = "BCA"                # nama singkat (navbar HP)
+SUBJUDUL = "SLA Monitoring"         # teks kecil di bawah nama
+LOGO = "logo.png"                   # file logo, taruh satu folder dengan app.py
 
-TERANG = dict(bg="#F5F7FB", card="#FFFFFF", border="#E8ECF3", text="#0F172A", muted="#475569",
-              grid="#EEF1F6", header="#00529C", aktif="#EFF4FF", aksen="#2563EB")
-GELAP = dict(bg="#0B1120", card="#111827", border="#1F2937", text="#E5E7EB", muted="#94A3B8",
-             grid="#1F2937", header="#0A2E57", aktif="#1E293B", aksen="#60A5FA")
+# tema kaca (glassmorphism ala iOS)
+TERANG = dict(bg="#EEF2FA", kaca="rgba(255,255,255,0.58)", kaca_kuat="rgba(255,255,255,0.82)",
+              garis="rgba(255,255,255,0.75)", border="rgba(15,23,42,0.07)", text="#0F172A", muted="#5B6474",
+              grid="rgba(15,23,42,0.07)", aktif="rgba(37,99,235,0.12)", aksen="#2563EB",
+              bayang="rgba(30,41,90,0.10)", blob1="rgba(59,130,246,0.32)", blob2="rgba(168,85,247,0.22)",
+              blob3="rgba(14,165,233,0.24)", ikon="rgba(37,99,235,0.10)")
+GELAP = dict(bg="#0A0F1E", kaca="rgba(22,30,52,0.55)", kaca_kuat="rgba(28,37,62,0.85)",
+             garis="rgba(255,255,255,0.09)", border="rgba(255,255,255,0.08)", text="#E8ECF4", muted="#9AA6BC",
+             grid="rgba(255,255,255,0.07)", aktif="rgba(96,165,250,0.16)", aksen="#60A5FA",
+             bayang="rgba(0,0,0,0.35)", blob1="rgba(37,99,235,0.35)", blob2="rgba(147,51,234,0.25)",
+             blob3="rgba(6,182,212,0.18)", ikon="rgba(96,165,250,0.14)")
 
-# tema dibaca dari toggle dark mode (widget-nya dibuat di atas judul halaman, lihat st.title)
+# tema dibaca dari toggle dark mode (widget-nya dibuat di atas judul halaman, lihat judul_halaman)
 gelap = st.session_state.get("gelap", False)
 T = GELAP if gelap else TERANG
 
 st.markdown(f"""<style>
 :root {{{"".join(f"--{k}:{v};" for k, v in T.items())}}}
-[data-testid="stHeader"]::before {{content:"{JUDUL}";}}
 @media (max-width: 640px) {{ [data-testid="stHeader"]::before {{content:"{JUDUL_PENDEK}";}} }}
 {'[data-testid="stDataFrame"] {filter:invert(.9) hue-rotate(180deg);}' if gelap else ''}
 </style>""", unsafe_allow_html=True)
 
 st.markdown("""<style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jakarta Sans',sans-serif;}
-.stApp {background:var(--bg); color:var(--text);}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp input {
+ font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif;}
+
+/* latar gradasi lembut + "gelembung" warna di belakang kaca */
+.stApp {color:var(--text);
+ background:
+  radial-gradient(40rem 30rem at 8% 0%, var(--blob1), transparent 60%),
+  radial-gradient(36rem 28rem at 95% 15%, var(--blob2), transparent 60%),
+  radial-gradient(44rem 30rem at 55% 105%, var(--blob3), transparent 60%),
+  var(--bg);
+ background-attachment:fixed;}
 .stApp h1, .stApp p, .stApp label, .stApp [data-testid="stWidgetLabel"] p,
 .stApp [data-testid="stMarkdownContainer"] {color:var(--text);}
 .stApp [data-testid="stCaptionContainer"] {color:var(--muted);}
 
-/* sidebar */
-[data-testid="stSidebar"] {background:var(--card); border-right:1px solid var(--border);}
+/* efek kaca dipakai bersama */
+.card, [class*="st-key-kotak"], [data-testid="stSidebar"], [data-testid="stExpander"] details,
+.kaca {
+ background:var(--kaca) !important;
+ -webkit-backdrop-filter:blur(22px) saturate(180%); backdrop-filter:blur(22px) saturate(180%);
+ border:1px solid var(--garis) !important;
+ box-shadow:0 10px 30px var(--bayang), inset 0 1px 0 rgba(255,255,255,0.35);}
+
+/* navbar transparan; tombol bawaan Streamlit Cloud disembunyikan */
+[data-testid="stHeader"] {background:transparent; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);}
+[data-testid="stHeader"] * {color:var(--text);}
+[data-testid="stToolbarActions"], [data-testid="stAppDeployButton"] {display:none !important;}
+[data-testid="stHeader"]::before {position:absolute; left:4rem; top:50%; transform:translateY(-50%);
+ color:var(--text); font-size:16px; font-weight:800;}
+
+/* sidebar kaca */
+[data-testid="stSidebar"] {border-width:0 1px 0 0 !important; box-shadow:none;}
+[data-testid="stSidebar"] > div {background:transparent;}
 [data-testid="stSidebar"] * {color:var(--muted);}
-[data-testid="stSidebar"] [role="radiogroup"] label {width:100%; padding:11px 14px; border-radius:10px;}
-[data-testid="stSidebar"] [role="radiogroup"] {width:100%;}
-[data-testid="stSidebar"] [role="radiogroup"] label > div:not(:has([data-testid="stMarkdownContainer"])) {display:none;}
-/* logo: sembunyikan tombol fullscreen dan naikkan sejajar tombol « */
+[data-testid="stSidebarUserContent"] {padding-top:0 !important;}
 [data-testid="stSidebar"] [data-testid="stElementToolbar"],
 [data-testid="stSidebar"] button[title="View fullscreen"] {display:none !important;}
-[data-testid="stSidebarUserContent"] {padding-top:0 !important;}
-[data-testid="stSidebar"] [data-testid="stImage"] {margin-top:-2.5rem;}
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:var(--aktif);}
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) * {color:var(--aksen); font-weight:700;}
-.logo {width:120px; height:42px; border:2px dashed var(--border); border-radius:8px; display:flex;
- align-items:center; justify-content:center; color:var(--muted); font-size:12px; margin-bottom:18px;}
+.brand {display:flex; align-items:center; gap:12px; margin:-2.2rem 0 1.6rem;}
+.brand img, .brand .ikon-brand {width:44px; height:44px; border-radius:14px; object-fit:contain;}
+.brand .ikon-brand {display:flex; align-items:center; justify-content:center; color:#fff !important;
+ background:linear-gradient(135deg,#2563EB,#06B6D4); font-weight:800; font-size:15px;}
+.brand .nama {font-size:17px; font-weight:800; color:var(--text) !important; line-height:1.15;}
+.brand .sub {font-size:12px; color:var(--muted) !important;}
+/* menu: radio tanpa bulatan, item membulat, yang aktif menyala */
+[data-testid="stSidebar"] [role="radiogroup"] {width:100%; gap:4px;}
+[data-testid="stSidebar"] [role="radiogroup"] label {width:100%; padding:11px 14px; border-radius:14px;
+ transition:background .15s;}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {background:var(--aktif);}
+[data-testid="stSidebar"] [role="radiogroup"] label > div:not(:has(p)):not(:has([data-testid="stMarkdownContainer"])) {
+ display:none !important;}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:var(--kaca_kuat);
+ box-shadow:0 4px 14px var(--bayang);}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) * {color:var(--aksen) !important; font-weight:700;}
+[data-testid="stSidebar"] [role="radiogroup"] p {font-size:15px; font-weight:600;}
+.info-sumber {padding:16px; border-radius:18px; margin-top:1.5rem; font-size:13px;}
+.info-sumber b {color:var(--text) !important;}
 
-/* kartu */
-.card {background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px;
- margin-bottom:8px; color:var(--text);}
-.blue {background:linear-gradient(135deg,#2563EB,#1D4ED8); border:0; color:#FFF;}
-.label {font-size:13px; opacity:.7;}
-.mid {font-size:30px; font-weight:800;}
-.bar {height:8px; background:var(--grid); border-radius:9px; overflow:hidden; margin:10px 0 2px; display:flex;}
+/* judul halaman */
+.hero-t {font-size:34px; font-weight:800; letter-spacing:-.02em; color:var(--text); line-height:1.15;}
+.hero-s {font-size:15px; color:var(--muted); margin:.2rem 0 1rem;}
+
+/* kartu KPI */
+.card {border-radius:22px; padding:20px 22px; margin-bottom:8px; color:var(--text); position:relative;}
+.card.blue {background:linear-gradient(135deg, rgba(37,99,235,0.92), rgba(6,182,212,0.85)) !important; color:#fff;
+ border-color:rgba(255,255,255,0.35) !important;}
+.card.blue .label, .card.blue .mid, .card.blue span {color:#fff !important;}
+.card .ikon {position:absolute; top:18px; right:18px; width:40px; height:40px; border-radius:50%;
+ display:flex; align-items:center; justify-content:center; background:var(--ikon); color:var(--aksen);}
+.card.blue .ikon {background:rgba(255,255,255,0.2); color:#fff;}
+.card .ikon svg {width:20px; height:20px;}
+.label {font-size:13px; opacity:.75; padding-right:46px;}
+.mid {font-size:30px; font-weight:800; letter-spacing:-.02em; margin:.35rem 0 .1rem;}
+.delta {font-size:13px; font-weight:600; margin-top:.25rem;}
+.bar {height:6px; background:var(--grid); border-radius:9px; overflow:hidden; margin:10px 0 4px; display:flex;}
 .bar > div {height:100%; border-radius:9px;}
 .hijau {color:#10B981;}
 .merah {color:#EF4444;}
-[class*="st-key-kotak"] {background:var(--card); border-color:var(--border) !important;}
 
-/* input (selectbox, tanggal) dan menu pilihannya */
+/* kotak grafik / tabel */
+[class*="st-key-kotak"] {border-radius:22px !important; padding:6px 6px 2px;}
+.judul-kotak {display:flex; justify-content:space-between; align-items:baseline; margin:2px 4px 6px;}
+.judul-kotak b {font-size:16px; color:var(--text);}
+.judul-kotak span {font-size:12px; color:var(--muted);}
+[data-testid="stDataFrame"] {border-radius:14px; overflow:hidden;}
+[data-testid="stExpander"] details {border-radius:18px !important;}
+[data-testid="stExpander"] summary {font-weight:600;}
+
+/* input (selectbox, tanggal, cari) & menu pilihannya */
 .stApp [data-baseweb="select"] > div, .stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"],
-.stApp [data-baseweb="input"] input {background:var(--card) !important; border-color:var(--border) !important;
- color:var(--text) !important;}
+.stApp [data-baseweb="input"] input {background:var(--kaca_kuat) !important; border-color:var(--border) !important;
+ color:var(--text) !important; border-radius:14px !important;}
 .stApp [data-baseweb="select"] * {color:var(--text);}
 [data-baseweb="popover"] ul, [data-baseweb="popover"] li, [data-baseweb="menu"],
-[data-baseweb="calendar"], [data-baseweb="calendar"] * {background-color:var(--card); color:var(--text);}
+[data-baseweb="calendar"], [data-baseweb="calendar"] * {background-color:var(--kaca_kuat); color:var(--text);}
+.stApp button[kind="primary"], .stApp [data-testid="stBaseButton-primary"] {border-radius:14px;
+ background:linear-gradient(135deg,#2563EB,#06B6D4); border:0;}
+.stApp button[kind="secondary"], .stApp [data-testid="stBaseButton-secondary"] {border-radius:14px;
+ background:var(--kaca_kuat); border:1px solid var(--border);}
+.stApp [data-baseweb="tab-list"] {gap:6px;}
+.stApp [data-baseweb="tab"] {border-radius:12px; padding:6px 14px;}
 
-/* navbar */
-[data-testid="stHeader"] {background:var(--header);}
-[data-testid="stHeader"]::before {position:absolute; left:2rem; top:50%; transform:translateY(-50%);
- color:#FFF; font-size:20px; font-weight:800; white-space:nowrap; transition:left .2s;}
-[data-testid="stHeader"] * {color:#FFF;}
-/* sembunyikan tombol bawaan Streamlit Cloud (Share, bintang, edit, GitHub) */
-[data-testid="stToolbarActions"], [data-testid="stAppDeployButton"] {display:none !important;}
-/* sidebar tertutup: geser judul supaya tidak menabrak tombol panah (berbagai versi Streamlit) */
-.stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stHeader"]::before,
-.stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stHeader"]::before,
-.stApp:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stHeader"]::before {left:4rem;}
-/* toggle dark mode: pojok kanan atas halaman, sejajar judul (tidak menabrak navbar / sidebar) */
-.st-key-tema {display:flex; flex-direction:column; align-items:flex-end; margin-bottom:-3.25rem;
+/* toggle dark mode: pojok kanan atas halaman, sejajar judul */
+.st-key-tema {display:flex; flex-direction:column; align-items:flex-end; margin-bottom:-3.4rem;
  position:relative; z-index:5;}
 .st-key-tema [data-testid="stElementContainer"], .st-key-tema > div {width:auto !important; margin:0 !important;}
-.st-key-tema p, .st-key-tema label {color:var(--text) !important; font-weight:600;}
+.st-key-tema p, .st-key-tema label {color:var(--text) !important; font-weight:600; white-space:nowrap;}
 
-.block-container {padding:4.5rem 2rem 2.5rem !important;}
-.stApp h1 {padding-top:0; font-size:32px;}
+.block-container {padding:3.5rem 2rem 2.5rem !important; max-width:1500px;}
 .stApp h1 a {display:none;}
 
 /* ---------------- responsif: tablet & HP ---------------- */
 .st-key-kartu_ov [data-testid="stHorizontalBlock"], .st-key-kartu_sla [data-testid="stHorizontalBlock"],
 .st-key-kartu_upload [data-testid="stHorizontalBlock"], .st-key-filter_sla [data-testid="stHorizontalBlock"] {
- flex-wrap:wrap !important; gap:.75rem !important;}
+ flex-wrap:wrap !important; gap:.9rem !important;}
 @media (max-width: 1024px) {
- [data-testid="stHeader"]::before {font-size:17px;}
- .block-container {padding:4.5rem 1.25rem 2rem !important;}
+ .block-container {padding:3.5rem 1.25rem 2rem !important;}
  .st-key-kartu_ov [data-testid="stColumn"], .st-key-kartu_ov [data-testid="column"] {
-  flex:1 1 calc(33.33% - .75rem) !important; min-width:calc(33.33% - .75rem) !important;}
+  flex:1 1 calc(33.33% - .9rem) !important; min-width:calc(33.33% - .9rem) !important;}
  .st-key-kartu_sla [data-testid="stColumn"], .st-key-kartu_sla [data-testid="column"],
  .st-key-kartu_upload [data-testid="stColumn"], .st-key-kartu_upload [data-testid="column"],
  .st-key-filter_sla [data-testid="stColumn"], .st-key-filter_sla [data-testid="column"] {
-  flex:1 1 calc(50% - .75rem) !important; min-width:calc(50% - .75rem) !important;}
+  flex:1 1 calc(50% - .9rem) !important; min-width:calc(50% - .9rem) !important;}
  .mid {font-size:26px;}
 }
 @media (max-width: 640px) {
- [data-testid="stHeader"]::before {font-size:16px;}
- .block-container {padding:4.25rem .75rem 2rem !important;}
- .stApp h1 {font-size:24px;}
+ .block-container {padding:3.75rem .75rem 2rem !important;}
+ .hero-t {font-size:26px;}
  .st-key-tema {margin-bottom:-.25rem;}        /* di HP toggle di atas judul, bukan sejajar */
- .card {padding:14px; border-radius:12px;}
+ .card {padding:14px 16px; border-radius:18px;}
+ .card .ikon {width:32px; height:32px; top:12px; right:12px;}
  .mid {font-size:22px;}
  .label {font-size:12px;}
  .st-key-kartu_ov [data-testid="stColumn"], .st-key-kartu_ov [data-testid="column"],
  .st-key-kartu_sla [data-testid="stColumn"], .st-key-kartu_sla [data-testid="column"],
  .st-key-kartu_upload [data-testid="stColumn"], .st-key-kartu_upload [data-testid="column"] {
-  flex:1 1 calc(50% - .75rem) !important; min-width:calc(50% - .75rem) !important;}
- .st-key-filter_sla [data-testid="stColumn"], .st-key-filter_sla [data-testid="column"] {
+  flex:1 1 calc(50% - .9rem) !important; min-width:calc(50% - .9rem) !important;}
+ .st-key-filter_sla [data-testid="stColumn"], .st-key-filter_sla [data-testid="column"],
+ .st-key-kartu_ov [data-testid="stColumn"]:last-child, .st-key-kartu_ov [data-testid="column"]:last-child {
   flex:1 1 100% !important; min-width:100% !important;}
+ .judul-kotak {flex-wrap:wrap; gap:2px 10px;}
 }
 </style>""", unsafe_allow_html=True)
 
@@ -521,12 +576,40 @@ def pilih_periode(tiket, kol_periode, kol_tanggal):
 
 
 # ---------------------------------------------------------------- komponen tampilan
-def kartu_html(judul, angka, ket="", biru=False, persen=None, warna_bar="#2563EB"):
+# ikon garis sederhana (gaya iOS/Lucide) untuk kartu KPI
+_svg = lambda d: (f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+                  f'stroke-linecap="round" stroke-linejoin="round">{d}</svg>')
+IKON = {
+    "mesin": _svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+    "cek": _svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+    "silang": _svg('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'),
+    "persen": _svg('<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'),
+    "piala": _svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/>'),
+    "api": _svg('<path d="M12 3s5 5 5 10a5 5 0 0 1-10 0c0-3 2-5 2-5s0 3 3 4c0-4 0-9 0-9Z"/>'),
+    "awas": _svg('<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>'),
+    "aman": _svg('<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>'),
+    "file": _svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6"/>'),
+    "tambah": _svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+    "ganti": _svg('<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/>'),
+    "lewat": _svg('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'),
+}
+
+
+def kartu_html(judul, angka, ket="", biru=False, persen=None, warna_bar="#2563EB", ikon=None, delta=""):
     bar = ""
     if persen is not None and not pd.isna(persen):
         bar = (f'<div class="bar"><div style="width:{min(max(persen, 0), 1):.1%};background:{warna_bar}"></div></div>')
-    return (f'<div class="card {"blue" if biru else ""}"><div class="label">{judul}</div>'
-            f'<div class="mid">{angka}</div>{bar}<div class="label">{ket}</div></div>')
+    simbol = f'<div class="ikon">{IKON[ikon]}</div>' if ikon in IKON else ""
+    baris_delta = f'<div class="delta">{delta}</div>' if delta else ""
+    return (f'<div class="card {"blue" if biru else ""}">{simbol}<div class="label">{judul}</div>'
+            f'<div class="mid">{angka}</div>{baris_delta}{bar}<div class="label">{ket}</div></div>')
+
+
+def judul_halaman(judul, sub=""):
+    """Judul besar + subjudul (gaya iOS), dengan toggle dark mode di kanan."""
+    with st.container(key="tema"):
+        st.toggle("🌙 Dark mode", key="gelap")
+    st.markdown(f'<div class="hero-t">{judul}</div><div class="hero-s">{sub}</div>', unsafe_allow_html=True)
 
 
 def delta_html(sekarang, sebelum, nama, naik_baik=True, satuan=""):
@@ -539,17 +622,19 @@ def delta_html(sekarang, sebelum, nama, naik_baik=True, satuan=""):
     panah = "▲" if d > 0 else "▼"
     angka = f"{abs(d):.2f}".rstrip("0").rstrip(".") if satuan == "%" else f"{abs(d):,.0f}".replace(",", ".")
     warna = "inherit" if naik_baik is None else ("#10B981" if (d > 0) == naik_baik else "#EF4444")
-    return f'<span style="color:{warna};font-weight:700">{panah} {angka.replace(".", ",") if satuan == "%" else angka}{satuan}</span> vs {nama}'
+    return (f'<span style="color:{warna};font-weight:700">{panah} {angka.replace(".", ",") if satuan == "%" else angka}'
+            f'{satuan}</span> <span style="opacity:.7">vs {nama}</span>')
 
 
 def angka_id(n):
     return f"{n:,}".replace(",", ".")
 
 
-def grafik(fig, judul, tinggi=400, pilih=None, legenda_bawah=False):
+def grafik(fig, judul, tinggi=400, pilih=None, legenda_bawah=False, sub=""):
     """Tampilkan grafik dalam kotak. pilih=<key> membuat grafik bisa diklik (return event pilihan)."""
-    fig.update_layout(height=tinggi, paper_bgcolor=T["card"], plot_bgcolor=T["card"],
-                      font=dict(family="Plus Jakarta Sans, sans-serif", color=T["muted"], size=12),
+    fig.update_layout(height=tinggi, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      font=dict(family="-apple-system, Inter, Segoe UI, sans-serif", color=T["muted"], size=12),
+                      hoverlabel=dict(bgcolor=T["kaca_kuat"], font_color=T["text"], bordercolor=T["border"]),
                       margin=dict(l=10, r=20, t=10, b=10),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None))
     if legenda_bawah:            # mis. donut: legend di bawah supaya lingkaran tidak terpotong
@@ -558,14 +643,15 @@ def grafik(fig, judul, tinggi=400, pilih=None, legenda_bawah=False):
     fig.update_xaxes(automargin=True, showgrid=False, title=None)
     fig.update_yaxes(automargin=True, title=None, zeroline=False)
     with st.container(border=True, key="kotak_" + re.sub(r"\W+", "_", judul.lower())):
-        st.markdown(f"**{judul}**")
+        st.markdown(f'<div class="judul-kotak"><b>{judul}</b><span>{sub}</span></div>', unsafe_allow_html=True)
         opsi = dict(use_container_width=True, theme=None, config={"displayModeBar": False})
         if pilih:
             return st.plotly_chart(fig, on_select="rerun", selection_mode="points", key=pilih, **opsi)
         st.plotly_chart(fig, **opsi)
 
 
-PALET = ["#2563EB", "#F59E0B", "#EF4444", "#10B981", "#8B5CF6", "#06B6D4", "#EC4899", "#84CC16", "#94A3B8"]
+# palet biru-ungu lembut (senada dengan kaca)
+PALET = ["#1D4ED8", "#3B82F6", "#60A5FA", "#0EA5E9", "#38BDF8", "#7C3AED", "#A78BFA", "#C4B5FD", "#CBD5E1"]
 
 
 def cek_kosong(df):
@@ -588,20 +674,35 @@ for k in ("periode_sla", "rentang_sla", "cari_sla", "status_sla", "urut_sla", "t
     if k in st.session_state:
         st.session_state[k] = st.session_state[k]
 
+MENU = {"Dashboard": ":material/space_dashboard:", "Sisa LifeTime": ":material/timelapse:",
+        "Master Data": ":material/database:", "Upload Data": ":material/upload_file:"}
+SUB = {"Dashboard": "Ringkasan pencapaian SLA mesin dengan problem DT",
+       "Sisa LifeTime": "Sisa jatah downtime dan SLA saat ini per WSID",
+       "Master Data": "Kelola kategori DT, target SLA, dan batas sigma",
+       "Upload Data": "Tambahkan data closing FLM ke BigQuery"}
+
 with st.sidebar:
     if os.path.exists(LOGO):
-        st.image(LOGO, width=140)
+        import base64
+        jenis = "svg+xml" if LOGO.lower().endswith(".svg") else LOGO.rsplit(".", 1)[-1].lower()
+        isi_logo = base64.b64encode(open(LOGO, "rb").read()).decode()
+        logo_html = f'<img src="data:image/{jenis};base64,{isi_logo}" alt="logo">'
     else:
-        st.markdown('<div class="logo">LOGO</div>', unsafe_allow_html=True)
+        logo_html = f'<div class="ikon-brand">{JUDUL_PENDEK}</div>'
+    st.markdown(f'<div class="brand">{logo_html}<div><div class="nama">{JUDUL}</div>'
+                f'<div class="sub">{SUBJUDUL}</div></div></div>', unsafe_allow_html=True)
     if "pindah_ke" in st.session_state:            # mis. klik cabang di Dashboard -> buka Sisa LifeTime
         st.session_state["menu"] = st.session_state.pop("pindah_ke")
-    menu = st.radio("Menu", ["Dashboard", "Sisa LifeTime", "Master Data", "Upload Data"], key="menu",
+    ingat("menu", "Dashboard", list(MENU))
+    menu = st.radio("Menu", list(MENU), key="menu", format_func=lambda m: f"{MENU[m]}  {m}",
                     label_visibility="collapsed")
-    st.caption("Sumber data: BigQuery")
+    st.markdown('<div class="kaca info-sumber"><b>Sumber data</b><br>BigQuery · dashboard_analitik<br>'
+                '<span style="font-size:12px">Disimpan sementara 10 menit</span></div>', unsafe_allow_html=True)
+    if st.button("↻ Muat ulang data", use_container_width=True, key="muat_ulang"):
+        st.cache_data.clear()
+        st.rerun()
 
-with st.container(key="tema"):            # toggle dark mode di pojok kanan atas halaman
-    st.toggle("🌙 Dark mode", key="gelap")
-st.title(menu)
+judul_halaman(menu, SUB[menu])
 
 if menu == "Dashboard":
     ingat("sumber_master", "Salinan", ["Salinan", "Asli"])
@@ -625,104 +726,108 @@ if menu == "Dashboard":
 
     with st.container(key="kartu_ov"):
         k = st.columns(5)
-    catatan = f"<br>{r['tanpa']} WSID tanpa target tidak dihitung" if r["tanpa"] else ""
-    k[0].markdown(kartu_html(f"Total WSID bermasalah · {teks_rentang(dari, sampai)}", angka_id(r["total"]),
-                             (dl("total", None) or "WSID dengan problem DT") + catatan, biru=True),
-                  unsafe_allow_html=True)
     rasio = r["capai"] / r["total"] if r["total"] else np.nan
+    catatan = teks_rentang(dari, sampai) + (f" · {r['tanpa']} tanpa target tidak dihitung" if r["tanpa"] else "")
+    k[0].markdown(kartu_html("Total WSID bermasalah", angka_id(r["total"]), catatan,
+                             biru=True, ikon="mesin", delta=dl("total", None)), unsafe_allow_html=True)
     k[1].markdown(kartu_html("Tercapai", angka_id(r["capai"]),
-                             f'<span class="hijau">{persen_id(rasio)}</span> · Warning + Aman<br>{dl("capai")}'
-                             if r["total"] else "-", persen=rasio, warna_bar="#10B981"), unsafe_allow_html=True)
+                             f'<span class="hijau">{persen_id(rasio)}</span> · Warning + Aman' if r["total"] else "-",
+                             persen=rasio, warna_bar="#10B981", ikon="cek", delta=dl("capai")),
+                  unsafe_allow_html=True)
     k[2].markdown(kartu_html("Tidak tercapai", angka_id(r["gagal"]),
-                             f'<span class="merah">{persen_id(1 - rasio)}</span> · life time habis<br>{dl("gagal", False)}'
-                             if r["total"] else "-", persen=1 - rasio, warna_bar="#EF4444"), unsafe_allow_html=True)
+                             f'<span class="merah">{persen_id(1 - rasio)}</span> · life time habis' if r["total"] else "-",
+                             persen=1 - rasio, warna_bar="#EF4444", ikon="silang", delta=dl("gagal", False)),
+                  unsafe_allow_html=True)
     k[3].markdown(kartu_html("Persentase sigma", f"{r['persen']:.2f}%".replace(".", ",") if r["total"] else "-",
-                             f"tercapai ÷ total<br>{dl('persen', True, '%')}", persen=rasio),
+                             "tercapai ÷ total", persen=rasio, ikon="persen", delta=dl("persen", True, "%")),
                   unsafe_allow_html=True)
-    k[4].markdown(kartu_html("Level sigma", teks_sigma(r["level"], html=True),
-                             f"lihat tabel batas sigma di bawah<br>{dl('level')}",
-                             persen=(r["level"] or 0) / max(batas_sigma["Sigma"].max(), 1), warna_bar="#8B5CF6"),
-                  unsafe_allow_html=True)
+    k[4].markdown(kartu_html("Level sigma", teks_sigma(r["level"], html=True), "lihat batas sigma di bawah",
+                             persen=(r["level"] or 0) / max(batas_sigma["Sigma"].max(), 1), warna_bar="#8B5CF6",
+                             ikon="piala", delta=dl("level")), unsafe_allow_html=True)
 
-    with st.expander("ℹ️ Persentase berapa masuk sigma berapa?"):
-        tb = batas_sigma.copy()
-        tb["Posisi sekarang"] = np.where(tb["Sigma"] == r["level"], "✅ di sini", "")
-        st.markdown(f"Persentase sigma **{persen_id(r['persen'] / 100, 2)}** masuk **{teks_sigma(r['level'], True)}**. "
-                    "Level sigma = level tertinggi yang persentase minimalnya terpenuhi."
-                    if r["total"] else "Belum ada WSID yang bisa dinilai.")
-        st.dataframe(tb, hide_index=True, use_container_width=False, column_config={
-            "Sigma": st.column_config.NumberColumn("Sigma", format="Sigma %d"),
-            "Persen_Minimal": st.column_config.NumberColumn("Persentase minimal", format="%.4f%%")})
-        st.caption("Batas ini bisa diubah di menu **Master Data → Batas Sigma**.")
-
-    kiri, kanan = st.columns(2)
+    # ---- baris 2: tren (lebar) + donut problem DT
+    kiri, kanan = st.columns([1.75, 1])
     with kiri:
+        tren = []
+        for p in sorted(tiket["periode"].dropna().unique()):
+            akhir = tanggal_akhir_data(tiket, p)
+            rp = ringkas(hitung_sla(tiket, p, p.start_time.date(), akhir)[0], batas_sigma)
+            tren.append({"bulan": f"{BULAN[p.month][:3]} {p.year}", "persen": rp["persen"],
+                         "label": f"{rp['persen']:.1f}% · {teks_sigma(rp['level'])}".replace(".", ",")
+                         if rp["total"] else ""})
+        tren = pd.DataFrame(tren)
+        fig = px.area(tren, x="bulan", y="persen", markers=True, text="label")
+        fig.update_traces(line=dict(color=T["aksen"], width=3, shape="spline"), marker=dict(size=9),
+                          fillcolor="rgba(59,130,246,0.16)", textposition="top center", cliponaxis=False)
+        fig.update_xaxes(type="category")
+        fig.update_yaxes(range=[0, 112], gridcolor=T["grid"], ticksuffix="%")
+        grafik(fig, "Tren persentase tercapai", 380, sub="per bulan · label = persentase & level sigma")
+    with kanan:
         dt = di_rentang[di_rentang["status_dt"] == "DT"]
         kat = dt["kat_problem"].fillna("(kosong)").astype(str).str.strip().value_counts()
         kat_lengkap = kat.rename_axis("kategori").reset_index(name="jumlah")
         kat_lengkap["persen"] = kat_lengkap["jumlah"] / max(kat_lengkap["jumlah"].sum(), 1) * 100
-        if len(kat) > 8:
-            kat = pd.concat([kat.head(8), pd.Series({"Lainnya": kat.iloc[8:].sum()})])
+        if len(kat) > 6:
+            kat = pd.concat([kat.head(6), pd.Series({"Lainnya": kat.iloc[6:].sum()})])
         kat = kat.rename_axis("kategori").reset_index(name="jumlah")
-        fig = px.pie(kat, names="kategori", values="jumlah", hole=0.65, color_discrete_sequence=PALET)
-        fig.update_traces(textinfo="percent", textposition="inside", sort=False,
-                          insidetextorientation="horizontal")
-        fig.update_layout(uniformtext_minsize=11, uniformtext_mode="hide")
+        fig = px.pie(kat, names="kategori", values="jumlah", hole=0.7, color_discrete_sequence=PALET)
+        fig.update_traces(textinfo="none", sort=False, marker=dict(line=dict(color="rgba(255,255,255,0.6)", width=2)),
+                          hovertemplate="%{label}: %{value} (%{percent})<extra></extra>")
         fig.add_annotation(text=f"<b>{angka_id(len(dt))}</b><br>problem DT", showarrow=False,
                            font=dict(size=18, color=T["text"]))
-        grafik(fig, "Problem DT terbanyak (kategori)", 500, legenda_bawah=True)
-        with st.container(border=True, key="kotak_kategori_lengkap"):
-            st.markdown(f"**Semua kategori problem DT** · {len(kat_lengkap)} kategori "
-                        "(termasuk yang digabung jadi \"Lainnya\" di donut)")
-            st.dataframe(kat_lengkap, hide_index=True, use_container_width=True, height=250, column_config={
-                "kategori": "Kategori", "jumlah": "Jumlah problem DT",
-                "persen": st.column_config.ProgressColumn("% dari total", format="%.1f%%", min_value=0,
-                                                          max_value=100)})
+        grafik(fig, "Problem DT terbanyak", 380, legenda_bawah=True, sub=teks_rentang(dari, sampai))
 
+    # ---- baris 3: top 10 cabang + rekap per cabang
     dinilai = s[s["status"] != STATUS[3]]
     rekap = (dinilai.assign(capai=dinilai["status"].isin(STATUS[1:3]))
              .groupby("cabang").agg(total=("wsid", "size"), capai=("capai", "sum")).reset_index())
     rekap["gagal"] = rekap["total"] - rekap["capai"]
     rekap["persen"] = rekap["capai"] / rekap["total"] * 100
     rekap = rekap.sort_values(["gagal", "total"], ascending=False)
-    with kanan:
+    kiri, kanan = st.columns([1, 1.2])
+    with kiri:
         top = rekap[rekap["gagal"] > 0].head(10)
         fig = px.bar(top, y="cabang", x="gagal", orientation="h", text="gagal",
                      hover_data={"total": True, "cabang": False},
                      labels={"gagal": "Tidak tercapai", "total": "Total WSID"})
-        fig.update_traces(marker_color="#EF4444", textposition="outside", cliponaxis=False)
-        fig.update_layout(barcornerradius=4, clickmode="event+select")
+        fig.update_traces(marker_color="#F87171", textposition="outside", cliponaxis=False, width=0.55)
+        fig.update_layout(barcornerradius=8, clickmode="event+select")
         fig.update_yaxes(categoryorder="total ascending")
         fig.update_xaxes(visible=False)
-        ev = grafik(fig, "Top 10 cabang dengan mesin tidak tercapai", 430, pilih="klik_top10")
-        st.caption("👆 Klik batang cabang untuk membuka Sisa LifeTime cabang itu.")
+        ev = grafik(fig, "Top 10 cabang tidak tercapai", 420, pilih="klik_top10", sub="👆 klik batang untuk detail")
         titik = (ev or {}).get("selection", {}).get("points", []) if ev else []
         if titik:
             st.session_state["cari_sla"] = titik[0].get("y")
             st.session_state["pindah_ke"] = "Sisa LifeTime"
             st.session_state.pop("klik_top10", None)
             st.rerun()
+    with kanan:
+        with st.container(border=True, key="kotak_rekap"):
+            st.markdown(f'<div class="judul-kotak"><b>Rekap mesin per cabang</b>'
+                        f'<span>{teks_rentang(dari, sampai)}</span></div>', unsafe_allow_html=True)
+            st.dataframe(rekap, use_container_width=True, hide_index=True, height=375, column_config={
+                "cabang": "Cabang", "total": "Total WSID", "capai": "Tercapai", "gagal": "Tidak tercapai",
+                "persen": st.column_config.ProgressColumn("% Tercapai", format="%.1f%%", min_value=0, max_value=100)})
 
-    # tren bulanan
-    tren = []
-    for p in sorted(tiket["periode"].dropna().unique()):
-        akhir = tanggal_akhir_data(tiket, p)
-        rp = ringkas(hitung_sla(tiket, p, p.start_time.date(), akhir)[0], batas_sigma)
-        tren.append({"bulan": f"{BULAN[p.month][:3]} {p.year}", "persen": rp["persen"],
-                     "label": f"{rp['persen']:.1f}% · {teks_sigma(rp['level'])}".replace(".", ",")
-                     if rp["total"] else ""})
-    tren = pd.DataFrame(tren)
-    fig = px.line(tren, x="bulan", y="persen", markers=True, text="label")
-    fig.update_traces(line_color="#2563EB", marker_size=9, textposition="top center", cliponaxis=False)
-    fig.update_xaxes(type="category")
-    fig.update_yaxes(range=[0, 110], gridcolor=T["grid"], ticksuffix="%")
-    grafik(fig, "Tren persentase tercapai & level sigma per bulan", 330)
-
-    with st.container(border=True, key="kotak_rekap"):
-        st.markdown(f"**Rekap mesin per cabang** · {teks_rentang(dari, sampai)}")
-        st.dataframe(rekap, use_container_width=True, hide_index=True, column_config={
-            "cabang": "Cabang", "total": "Total WSID bermasalah", "capai": "Tercapai", "gagal": "Tidak tercapai",
-            "persen": st.column_config.ProgressColumn("% Tercapai", format="%.1f%%", min_value=0, max_value=100)})
+    # ---- detail tambahan (bisa dibuka-tutup)
+    d1, d2 = st.columns(2)
+    with d1:
+        with st.expander("ℹ️ Persentase berapa masuk sigma berapa?"):
+            tb = batas_sigma.copy()
+            tb["Posisi sekarang"] = np.where(tb["Sigma"] == r["level"], "✅ di sini", "")
+            st.markdown(f"Persentase sigma **{persen_id(r['persen'] / 100, 2)}** masuk **{teks_sigma(r['level'], True)}**. "
+                        "Level sigma = level tertinggi yang persentase minimalnya terpenuhi."
+                        if r["total"] else "Belum ada WSID yang bisa dinilai.")
+            st.dataframe(tb, hide_index=True, use_container_width=True, column_config={
+                "Sigma": st.column_config.NumberColumn("Sigma", format="Sigma %d"),
+                "Persen_Minimal": st.column_config.NumberColumn("Persentase minimal", format="%.4f%%")})
+            st.caption("Batas ini bisa diubah di menu **Master Data → Batas Sigma**.")
+    with d2:
+        with st.expander(f"📋 Semua kategori problem DT ({len(kat_lengkap)} kategori)"):
+            st.dataframe(kat_lengkap, hide_index=True, use_container_width=True, height=250, column_config={
+                "kategori": "Kategori", "jumlah": "Jumlah problem DT",
+                "persen": st.column_config.ProgressColumn("% dari total", format="%.1f%%", min_value=0,
+                                                          max_value=100)})
     if r["tanpa"]:
         st.caption(f"⚠️ {r['tanpa']} WSID belum punya Target SLA dan tidak dihitung. "
                    "Isi targetnya di menu Master Data → Target SLA.")
@@ -753,10 +858,13 @@ elif menu == "Sisa LifeTime":
         k = st.columns(4)
     k[0].markdown(kartu_html(f"WSID bermasalah · {teks_rentang_}", angka_id(len(s)),
                              f"{angka_id(int((di_rentang['status_dt'] == 'DT').sum()))} problem DT di rentang ini",
-                             biru=True), unsafe_allow_html=True)
-    for kol, st_ in zip(k[1:], STATUS[:3]):
+                             biru=True, ikon="mesin"), unsafe_allow_html=True)
+    for kol, st_, ik in zip(k[1:], STATUS[:3], ["api", "awas", "aman"]):
         n = int((s["status"] == st_).sum())
-        kol.markdown(kartu_html(st_, angka_id(n), ARTI[st_].split(".")[0] + "."), unsafe_allow_html=True)
+        kol.markdown(kartu_html(st_[2:], angka_id(n), ARTI[st_].split(".")[0] + ".", ikon=ik,
+                                persen=n / max(len(s), 1),
+                                warna_bar={"api": "#EF4444", "awas": "#F59E0B", "aman": "#10B981"}[ik]),
+                     unsafe_allow_html=True)
 
     with st.expander("ℹ️ Arti status & cara hitung"):
         st.markdown("\n".join(f"- **{k}**: {v}" for k, v in ARTI.items()) + f"""
@@ -767,7 +875,7 @@ elif menu == "Sisa LifeTime":
 - **Hari operasional** mengikuti **Ops Day**: N-S = setiap hari, M-F = Senin–Jumat, M-S = Senin–Sabtu
   (libur nasional tidak berpengaruh). Contoh M-F di Desember 2026 = 23 hari, bukan 31.
 - **Jumlah Problem** dan **Downtime** = dihitung sesuai rentang tanggal yang dipilih.
-- **Sisa life time, laju, Sisa LifeTime** selalu dihitung dari **tanggal 1** sampai tanggal akhir rentang,
+- **Sisa life time, laju, SLA saat ini** selalu dihitung dari **tanggal 1** sampai tanggal akhir rentang,
   karena SLA itu bulanan. Kalau rentang dimulai tanggal 1, angkanya sama persis dengan kolom Downtime.
 - **Sisa life time** = total life time − downtime. Kalau minus, jatah sudah habis.
 - **Laju** = rata-rata downtime per hari operasional sejauh ini = downtime ÷ hari operasional yang sudah lewat.
@@ -776,7 +884,8 @@ elif menu == "Sisa LifeTime":
   → 893 ÷ 31 = **29 mnt/hari**. Laju di atas laju normal ditandai merah.
 - **Batas downtime/hari ke depan** = sisa life time ÷ sisa hari operasional → (893 − 400) ÷ 21 = **23 mnt/hari**.
   Ini maksimal rata-rata downtime per hari mulai sekarang supaya SLA masih tercapai.
-- **Sisa LifeTime** = perkiraan SLA di akhir bulan bila laju downtime harian tetap seperti sekarang.
+- **SLA saat ini** = 1 − downtime ÷ jam operasional dari tanggal 1 s.d. hari ini. Kalau laju downtime tetap,
+  SLA akhir bulan juga sama dengan angka ini.
 - **Total Downtime** = jumlah Down_Time (menit, dari tabel closingan) semua problem DT di rentang terpilih.
 - **Status DT** dicocokkan ke tabel master_kat_dt lewat Problem + Kategori. Yang ditampilkan hanya **WSID yang
   punya problem DT**, dan hanya downtime problem DT yang masuk Total Downtime, sisa life time, laju, dan SLA
@@ -857,7 +966,8 @@ elif menu == "Sisa LifeTime":
             "target_sla": "Target SLA",
             "total_life_time": kol("Total Life Time", help="Jatah downtime sebulan"),
             "sisa_life_time": kol("Sisa Life Time", help="Total life time − downtime akumulasi"),
-            "sla_prediksi": kol("SLA", help="Perkiraan SLA akhir bulan"),
+            "sla_prediksi": kol("SLA Saat Ini", help="SLA dari tanggal 1 s.d. hari ini. Kalau laju downtime tetap, "
+                                                     "SLA akhir bulan juga segini."),
             "status": st.column_config.TextColumn("Status", width="large", help="  \n".join(
                 f"{k}: {v}" for k, v in ARTI.items()))})
 
@@ -885,14 +995,14 @@ elif menu == "Upload Data":
 
         with st.container(key="kartu_upload"):
             k = st.columns(4)
-        k[0].markdown(kartu_html("Baris terbaca", angka_id(info["terbaca"]), file.name, biru=True),
+        k[0].markdown(kartu_html("Baris terbaca", angka_id(info["terbaca"]), file.name, biru=True, ikon="file"),
                       unsafe_allow_html=True)
-        k[1].markdown(kartu_html("Tiket baru", angka_id(int((~sudah).sum())), "akan ditambahkan"),
+        k[1].markdown(kartu_html("Tiket baru", angka_id(int((~sudah).sum())), "akan ditambahkan", ikon="tambah"),
                       unsafe_allow_html=True)
-        k[2].markdown(kartu_html("Tiket sudah ada", angka_id(int(sudah.sum())), "akan diganti data baru"),
+        k[2].markdown(kartu_html("Tiket sudah ada", angka_id(int(sudah.sum())), "akan diganti data baru", ikon="ganti"),
                       unsafe_allow_html=True)
         k[3].markdown(kartu_html("Dilewati", angka_id(info["tanpa_tiket"] + info["dobel_file"]),
-                                 f"{info['tanpa_tiket']} tanpa No Tiket · {info['dobel_file']} dobel di file"),
+                                 f"{info['tanpa_tiket']} tanpa No Tiket · {info['dobel_file']} dobel di file", ikon="lewat"),
                       unsafe_allow_html=True)
         st.caption("Periode di file: " + (", ".join(periode) if periode else "-"))
         with st.container(border=True, key="kotak_preview_upload"):
@@ -976,8 +1086,8 @@ elif menu == "Master Data":
         st.success(st.session_state.pop("pesan_master"))
 
     ingat("sumber_master", "Salinan", ["Salinan", "Asli"])
-    st.radio("Dashboard Sisa LifeTime memakai tabel", ["Salinan", "Asli"], key="sumber_master",
-             horizontal=True, help="Salinan: hasil edit di menu ini langsung terlihat di Sisa LifeTime. "
+    st.radio("Dashboard & Sisa LifeTime memakai tabel", ["Salinan", "Asli"], key="sumber_master",
+             horizontal=True, help="Salinan: hasil edit di menu ini langsung terlihat di Dashboard & Sisa LifeTime. "
                                    "Kalau salinan belum dibuat, otomatis memakai tabel asli.")
     sumber = st.session_state["sumber_master"]
     tab_dt, tab_target, tab_sigma = st.tabs(["Kategori DT", "Target SLA", "Batas Sigma"])
