@@ -63,7 +63,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
  box-shadow:0 12px 34px var(--bayang), inset 0 1px 0 var(--kilau_tepi), inset 0 -1px 0 rgba(255,255,255,0.06);}
 
 /* navbar transparan; tombol bawaan Streamlit Cloud disembunyikan */
-[data-testid="stHeader"] {background:transparent; position:absolute;}
+[data-testid="stHeader"] {background:transparent; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);}
 [data-testid="stHeader"] * {color:var(--text);}
 [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"] {display:none !important;}
 [data-testid="stHeader"]::before {position:absolute; left:4rem; top:50%; transform:translateY(-50%);
@@ -191,8 +191,6 @@ TABEL_CLOSING = f"{PROJECT}.dashboard_analitik.clossingan"
 TABEL_TARGET = f"{PROJECT}.dashboard_analitik.sla_bca_raw"   # sumber Target_SLA per WSID
 TABEL_DT = f"{PROJECT}.dashboard_analitik.master_kat_dt"     # Problem + Kategori -> DT / NON-DT
 STATUS_DIBUANG = ("CANCEL", "PROGRESS")   # Status_Problem yang tidak dihitung
-KOLOM_WAKTU = ["Time_Problem_Start", "Time_Problem_Finish", "Time_Close", "Time_Input_Problem",
-               "Time_FLM_1_Pick", "Time_FLM_2_Pick", "Time_FLM_Tiba"]
 
 
 def hari_ini():
@@ -294,15 +292,27 @@ def tabel_master(asli, sumber):
     return asli
 
 
-@st.cache_data(ttl=600, show_spinner="Mengambil data dari BigQuery…")
-def ambil_sla(sumber="Salinan"):
-    from google.cloud import bigquery
+BULAN_DIMUAT = 12          # hanya N bulan terakhir yang dimuat ke dashboard (data lama tetap aman di BigQuery)
+
+
+def _sql_tanggal(kolom):
+    """Ekspresi SQL: teks '09/12/2026 18:28', '09-12-2026 ...' atau '2026-12-09 ...' -> DATE."""
+    tok = f"REGEXP_EXTRACT(REPLACE(TRIM({kolom}), '-', '/'), r'^[^ T]+')"
+    return f"COALESCE(SAFE.PARSE_DATE('%d/%m/%Y', {tok}), SAFE.PARSE_DATE('%Y/%m/%d', {tok}))"
+
+
+@st.cache_data(ttl=3600, show_spinner="Mengambil data closing dari BigQuery…")
+def ambil_closing(bulan=BULAN_DIMUAT):
+    """Data closing (bagian paling berat). Disimpan 1 jam; dihapus saat upload / tombol muat ulang.
+    Hanya kolom yang dipakai, dan hanya `bulan` bulan terakhir."""
     dibuang = ", ".join(f"'{x}'" for x in STATUS_DIBUANG)
+    tgl = _sql_tanggal("Time_Problem_Start")
     sql = f"""
         SELECT ID, Cabang_FLM, Lokasi, Ops_Start, Ops_End, Ops_Day, Durasi_Operasional, Problem, Kategori,
-               {", ".join(KOLOM_WAKTU)}, Down_Time, Down_Time_Over_Tiket, Status_Problem, No_Tiket
+               Time_Problem_Start, Down_Time, No_Tiket
         FROM `{TABEL_CLOSING}`
         WHERE UPPER(TRIM(IFNULL(Status_Problem, ''))) NOT IN ({dibuang})
+          AND ({tgl} IS NULL OR {tgl} >= DATE_TRUNC(DATE_SUB(CURRENT_DATE('Asia/Jakarta'), INTERVAL {int(bulan) - 1} MONTH), MONTH))
     """
     df = klien_bq().query(sql).to_dataframe(create_bqstorage_client=False)
 
@@ -314,44 +324,43 @@ def ambil_sla(sumber="Salinan"):
         "ops_end": df["Ops_End"].astype("string").str.strip(),
         "ops_day": df["Ops_Day"].astype("string").str.strip().str.upper(),
         "problem": df["Problem"], "kat_problem": df["Kategori"],
+        "Time_Problem_Start": ke_waktu(df["Time_Problem_Start"]),     # satu-satunya kolom waktu yang dipakai
+        "Down_Time": ke_angka(df["Down_Time"]).fillna(0).astype(float),
+        "no_tiket": df["No_Tiket"].astype("string").str.strip().replace("", pd.NA),
     })
-    for c in KOLOM_WAKTU:
-        t[c] = ke_waktu(df[c])
-    t["Down_Time"] = ke_angka(df["Down_Time"]).fillna(0).astype(float)
-    t["Down_Time_Over_Tiket"] = ke_angka(df["Down_Time_Over_Tiket"]).fillna(0).astype(float)
+    # jam operasional per hari: dari Durasi_Operasional (menit); kalau kosong, dari Ops_Start-Ops_End
+    durasi = ke_angka(df["Durasi_Operasional"])
+    cadangan = menit_dari_jam(t["ops_end"]) - menit_dari_jam(t["ops_start"])
+    t["jam_ops"] = (durasi.fillna(cadangan).where(lambda x: x > 0, 1440) / 60).astype(float)
 
     # tiket dobel (No_Tiket sama): ambil yang downtime-nya paling tinggi
-    t["no_tiket"] = df["No_Tiket"].astype("string").str.strip().replace("", pd.NA)
     t = t.sort_values("Down_Time", ascending=False, kind="stable")
     ada_no = t["no_tiket"].notna()
     jumlah_awal = len(t)
     t = pd.concat([t[ada_no].drop_duplicates("no_tiket", keep="first"), t[~ada_no]])
     tiket_dobel = jumlah_awal - len(t)
 
-    # jam operasional per hari: dari Durasi_Operasional (menit); kalau kosong, dari Ops_Start-Ops_End
-    durasi = ke_angka(df["Durasi_Operasional"])
-    cadangan = menit_dari_jam(t["ops_end"]) - menit_dari_jam(t["ops_start"])
-    t["jam_ops"] = (durasi.fillna(cadangan).where(lambda x: x > 0, 1440) / 60).astype(float)
     t = t.dropna(subset=["wsid", "Time_Problem_Start"])
     t["periode"] = t["Time_Problem_Start"].dt.to_period("M")
+    t = t.sort_values("Time_Problem_Start").reset_index(drop=True)
+    t.attrs["tiket_dobel"] = tiket_dobel
+    return t
 
-    # Status DT dari master_kat_dt (kunci Problem + Kategori). Hanya tiket DT yang dihitung downtime-nya;
-    # NON-DT dan yang tidak ada di master (N/A) tetap tampil sebagai problem, tapi downtime-nya tidak dihitung.
+
+@st.cache_data(ttl=600, show_spinner=False)
+def ambil_master_dt(sumber="Salinan"):
+    """master_kat_dt -> kunci 'PROBLEM|KATEGORI' + status DT/NON-DT (ringan, cache sendiri)."""
     md = klien_bq().query(
         f"SELECT Problem, Kategori, STATUS_DT FROM `{tabel_master(TABEL_DT, sumber)}`"
     ).to_dataframe(create_bqstorage_client=False)
-    kunci_dt = lambda p, k: (p.astype("string").str.strip().str.upper() + "|"
-                             + k.astype("string").str.strip().str.upper())
-    md = pd.DataFrame({"kunci_dt": kunci_dt(md["Problem"], md["Kategori"]),
+    md = pd.DataFrame({"kunci_dt": _kunci_dt(md["Problem"], md["Kategori"]),
                        "status_dt": md["STATUS_DT"].astype("string").str.strip().str.upper()})
-    md = md.dropna(subset=["kunci_dt"]).drop_duplicates("kunci_dt")
-    t["kunci_dt"] = kunci_dt(t["problem"], t["kat_problem"])
-    t = t.merge(md, on="kunci_dt", how="left").drop(columns=["kunci_dt"])
-    t["status_dt"] = t["status_dt"].fillna("N/A")
-    t["Down_Time_DT"] = t["Down_Time"].where(t["status_dt"] == "DT", 0.0)
+    return md.dropna(subset=["kunci_dt"]).drop_duplicates("kunci_dt")
 
-    # Target SLA dari sla_bca_raw (kunci WSID). Kalau ada per periode, dicocokkan dengan bulan tiket;
-    # kalau bulannya tidak ada, pakai target terbaru WSID itu; kalau WSID tidak ada, dibiarkan kosong (-).
+
+@st.cache_data(ttl=600, show_spinner=False)
+def ambil_target(sumber="Salinan"):
+    """sla_bca_raw -> (target per WSID & bulan, target terbaru per WSID) (ringan, cache sendiri)."""
     tg = klien_bq().query(
         f"SELECT WSID, Periode, Target_SLA FROM `{tabel_master(TABEL_TARGET, sumber)}`"
     ).to_dataframe(create_bqstorage_client=False)
@@ -361,7 +370,29 @@ def ambil_sla(sumber="Salinan"):
     tg = tg.sort_values("periode", na_position="first")
     per_bulan = tg.dropna(subset=["periode"]).drop_duplicates(["kunci", "periode"], keep="last")
     terbaru = tg.drop_duplicates("kunci", keep="last").set_index("kunci")["target_sla"]
+    return per_bulan, terbaru
 
+
+def _kunci_dt(p, k):
+    return p.astype("string").str.strip().str.upper() + "|" + k.astype("string").str.strip().str.upper()
+
+
+@st.cache_data(ttl=600, show_spinner="Menyiapkan data…")
+def ambil_sla(sumber="Salinan"):
+    """Gabungan data closing + status DT + target SLA. Kalau master diedit, hanya bagian ini yang dihitung
+    ulang; data closing tetap diambil dari cache (tidak ditarik ulang dari BigQuery)."""
+    t = ambil_closing().copy()
+    tiket_dobel = t.attrs.get("tiket_dobel", 0)
+
+    # Status DT (kunci Problem + Kategori). Hanya tiket DT yang dihitung downtime-nya;
+    # NON-DT dan yang tidak ada di master (N/A) tetap tampil sebagai problem, tapi downtime-nya tidak dihitung.
+    t["kunci_dt"] = _kunci_dt(t["problem"], t["kat_problem"])
+    t = t.merge(ambil_master_dt(sumber), on="kunci_dt", how="left").drop(columns=["kunci_dt"])
+    t["status_dt"] = t["status_dt"].fillna("N/A")
+    t["Down_Time_DT"] = t["Down_Time"].where(t["status_dt"] == "DT", 0.0)
+
+    # Target SLA (kunci WSID): per bulan kalau ada; kalau tidak, target terbaru; kalau WSID tidak ada -> kosong (-)
+    per_bulan, terbaru = ambil_target(sumber)
     t["kunci"] = t["wsid"].str.upper()
     t = t.merge(per_bulan, on=["kunci", "periode"], how="left")
     isi = t["target_sla"].isna()
@@ -370,6 +401,12 @@ def ambil_sla(sumber="Salinan"):
     t = t.drop(columns=["kunci"]).sort_values("Time_Problem_Start").reset_index(drop=True)
     t.attrs["tiket_dobel"] = tiket_dobel
     return t
+
+
+def hapus_cache_master():
+    """Setelah Master Data disimpan: hitung ulang gabungan & tren, TANPA menarik ulang data closing."""
+    for f in (ambil_sla, ambil_master_dt, ambil_target, ambil_batas_sigma, tren_bulanan):
+        f.clear()
 
 
 # ---------------------------------------------------------------- upload data closingan (.xls / .xlsx)
@@ -548,6 +585,27 @@ def ringkas(s, batas_sigma):
                 level=level_sigma(persen, batas_sigma), tanpa=len(s) - total)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def tren_bulanan(_tiket, versi, batas):
+    """Persentase tercapai & level sigma per bulan. Disimpan; dihitung ulang hanya kalau data/master berubah
+    (`versi`) atau batas sigma berubah (`batas`)."""
+    batas_df = pd.DataFrame(list(batas), columns=["Sigma", "Persen_Minimal"])
+    baris = []
+    for p in sorted(_tiket["periode"].dropna().unique()):
+        akhir = tanggal_akhir_data(_tiket, p)
+        rp = ringkas(hitung_sla(_tiket, p, p.start_time.date(), akhir)[0], batas_df)
+        baris.append({"bulan": f"{BULAN[p.month][:3]} {p.year}", "persen": rp["persen"],
+                      "label": f"{rp['persen']:.1f}% · {teks_sigma(rp['level'])}".replace(".", ",")
+                      if rp["total"] else ""})
+    return pd.DataFrame(baris)
+
+
+def versi_data(tiket, sumber):
+    """Sidik jari ringan data tiket (berubah kalau ada upload / edit master / ganti hari)."""
+    return (sumber, len(tiket), str(tiket["Time_Problem_Start"].max()), round(float(tiket["Down_Time_DT"].sum()), 1),
+            int(tiket["target_sla"].notna().sum()), str(hari_ini().date()))
+
+
 def teks_rentang(dari, sampai):
     return f"{dari:%d/%m/%Y}" if dari == sampai else f"{dari:%d/%m}–{sampai:%d/%m/%Y}"
 
@@ -696,7 +754,7 @@ with st.sidebar:
     menu = st.radio("Menu", list(MENU), key="menu", format_func=lambda m: f"{MENU[m]}  {m}",
                     label_visibility="collapsed")
     st.markdown('<div class="kaca info-sumber"><b>Sumber data</b><br>BigQuery · dashboard_analitik<br>'
-                '<span style="font-size:12px">Disimpan sementara 10 menit</span></div>', unsafe_allow_html=True)
+                '<span style="font-size:12px">Data closing disimpan 1 jam · ' f'{BULAN_DIMUAT} bulan terakhir</span></div>', unsafe_allow_html=True)
     if st.button("↻ Muat ulang data", use_container_width=True, key="muat_ulang"):
         st.cache_data.clear()
         st.rerun()
@@ -747,14 +805,8 @@ if menu == "Dashboard":
     # ---- baris 2: tren (lebar) + donut problem DT
     kiri, kanan = st.columns([1.75, 1])
     with kiri:
-        tren = []
-        for p in sorted(tiket["periode"].dropna().unique()):
-            akhir = tanggal_akhir_data(tiket, p)
-            rp = ringkas(hitung_sla(tiket, p, p.start_time.date(), akhir)[0], batas_sigma)
-            tren.append({"bulan": f"{BULAN[p.month][:3]} {p.year}", "persen": rp["persen"],
-                         "label": f"{rp['persen']:.1f}% · {teks_sigma(rp['level'])}".replace(".", ",")
-                         if rp["total"] else ""})
-        tren = pd.DataFrame(tren)
+        tren = tren_bulanan(tiket, versi_data(tiket, st.session_state["sumber_master"]),
+                            tuple(batas_sigma[["Sigma", "Persen_Minimal"]].itertuples(index=False, name=None)))
         fig = px.area(tren, x="bulan", y="persen", markers=True, text="label")
                 # label titik pertama condong ke kanan, terakhir ke kiri, supaya tidak terpotong di tepi
         posisi = ["top center"] * len(tren)
@@ -1057,7 +1109,7 @@ elif menu == "Master Data":
         client.load_table_from_dataframe(out.reset_index(drop=True), tabel, job_config=cfg).result()
 
     def selesai(pesan, *kunci_editor):
-        st.cache_data.clear()
+        hapus_cache_master()            # data closing tetap di cache, hanya master & hitungan yang diulang
         for k in kunci_editor:
             st.session_state.pop(k, None)
         st.session_state["pesan_master"] = pesan
