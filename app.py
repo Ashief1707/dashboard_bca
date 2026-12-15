@@ -101,7 +101,8 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 .hero-s {font-size:15px; color:var(--muted); margin:.2rem 0 1rem;}
 
 /* kartu KPI */
-.card {border-radius:22px; padding:20px 22px; margin-bottom:8px; color:var(--text); position:relative;}
+.card {border-radius:22px; padding:20px 22px; margin-bottom:8px; color:var(--text); position:relative;
+ min-height:215px;}
 .card.blue {background:linear-gradient(135deg, rgba(37,99,235,0.92), rgba(6,182,212,0.85)) !important; color:#fff;
  border-color:rgba(255,255,255,0.35) !important;}
 .card.blue .label, .card.blue .mid, .card.blue span {color:#fff !important;}
@@ -179,6 +180,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
  .st-key-kartu_ov [data-testid="stColumn"]:last-child, .st-key-kartu_ov [data-testid="column"]:last-child {
   flex:1 1 100% !important; min-width:100% !important;}
  .judul-kotak {flex-wrap:wrap; gap:2px 10px;}
+ .card {min-height:0;}
 }
 </style>""", unsafe_allow_html=True)
 
