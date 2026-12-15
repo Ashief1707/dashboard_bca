@@ -886,7 +886,7 @@ if menu == "Dashboard":
         with st.container(border=True, key="kotak_rekap"):
             st.markdown(f'<div class="judul-kotak"><b>Rekap mesin per cabang</b>'
                         f'<span>{teks_rentang(dari, sampai)}</span></div>', unsafe_allow_html=True)
-            st.dataframe(rekap, use_container_width=True, hide_index=True, height=375, column_config={
+            st.dataframe(rekap, use_container_width=True, hide_index=True, height=420, column_config={
                 "cabang": "Cabang", "total": "Total WSID", "capai": "Tercapai", "gagal": "Tidak tercapai",
                 "persen": st.column_config.ProgressColumn("% Tercapai", format="%.1f%%", min_value=0, max_value=100)})
 
