@@ -16,16 +16,18 @@ SUBJUDUL = "SLA Monitoring"         # teks kecil di bawah nama
 LOGO = "logo.png"                   # file logo, taruh satu folder dengan app.py
 
 # tema kaca (glassmorphism ala iOS)
-TERANG = dict(bg="#EEF2FA", kaca="rgba(255,255,255,0.58)", kaca_kuat="rgba(255,255,255,0.82)",
-              garis="rgba(255,255,255,0.75)", border="rgba(15,23,42,0.07)", text="#0F172A", muted="#5B6474",
+TERANG = dict(bg="#E9EEFB", kaca="rgba(255,255,255,0.38)", kaca_kuat="rgba(255,255,255,0.72)",
+              garis="rgba(255,255,255,0.85)", border="rgba(15,23,42,0.07)", text="#0F172A", muted="#5B6474",
               grid="rgba(15,23,42,0.07)", aktif="rgba(37,99,235,0.12)", aksen="#2563EB",
-              bayang="rgba(30,41,90,0.10)", blob1="rgba(59,130,246,0.32)", blob2="rgba(168,85,247,0.22)",
-              blob3="rgba(14,165,233,0.24)", ikon="rgba(37,99,235,0.10)")
-GELAP = dict(bg="#0A0F1E", kaca="rgba(22,30,52,0.55)", kaca_kuat="rgba(28,37,62,0.85)",
+              bayang="rgba(30,41,90,0.12)", blob1="rgba(59,130,246,0.55)", blob2="rgba(168,85,247,0.42)",
+              blob3="rgba(14,165,233,0.45)", blob4="rgba(244,114,182,0.30)", ikon="rgba(37,99,235,0.12)",
+              kilau="rgba(255,255,255,0.22)", kilau_tepi="rgba(255,255,255,0.55)")
+GELAP = dict(bg="#070B18", kaca="rgba(30,41,70,0.38)", kaca_kuat="rgba(30,41,70,0.80)",
              garis="rgba(255,255,255,0.09)", border="rgba(255,255,255,0.08)", text="#E8ECF4", muted="#9AA6BC",
              grid="rgba(255,255,255,0.07)", aktif="rgba(96,165,250,0.16)", aksen="#60A5FA",
-             bayang="rgba(0,0,0,0.35)", blob1="rgba(37,99,235,0.35)", blob2="rgba(147,51,234,0.25)",
-             blob3="rgba(6,182,212,0.18)", ikon="rgba(96,165,250,0.14)")
+             bayang="rgba(0,0,0,0.40)", blob1="rgba(37,99,235,0.55)", blob2="rgba(147,51,234,0.45)",
+             blob3="rgba(6,182,212,0.35)", blob4="rgba(236,72,153,0.25)", ikon="rgba(96,165,250,0.16)",
+             kilau="rgba(255,255,255,0.05)", kilau_tepi="rgba(255,255,255,0.12)")
 
 # tema dibaca dari toggle dark mode (widget-nya dibuat di atas judul halaman, lihat judul_halaman)
 gelap = st.session_state.get("gelap", False)
@@ -42,14 +44,19 @@ st.markdown("""<style>
 html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp input {
  font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif;}
 
-/* latar gradasi lembut + "gelembung" warna di belakang kaca */
-.stApp {color:var(--text);
+/* latar "wallpaper": gelembung warna besar di belakang kaca (supaya efek kaca terlihat) */
+.stApp {color:var(--text); background:var(--bg);}
+.stApp::before {content:""; position:fixed; inset:-10%; z-index:0; pointer-events:none;
  background:
-  radial-gradient(40rem 30rem at 8% 0%, var(--blob1), transparent 60%),
-  radial-gradient(36rem 28rem at 95% 15%, var(--blob2), transparent 60%),
-  radial-gradient(44rem 30rem at 55% 105%, var(--blob3), transparent 60%),
-  var(--bg);
- background-attachment:fixed;}
+  radial-gradient(28rem 28rem at 12% 8%, var(--blob1), transparent 70%),
+  radial-gradient(26rem 26rem at 88% 12%, var(--blob2), transparent 70%),
+  radial-gradient(30rem 30rem at 70% 75%, var(--blob3), transparent 70%),
+  radial-gradient(24rem 24rem at 25% 85%, var(--blob4), transparent 70%);
+ filter:blur(30px);}
+/* lapisan bawaan Streamlit jangan menutupi latar */
+[data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stMainBlockContainer"], .main,
+[data-testid="stBottom"], [data-testid="stBottomBlockContainer"] {background:transparent !important;}
+[data-testid="stAppViewContainer"] {position:relative; z-index:1;}
 .stApp h1, .stApp p, .stApp label, .stApp [data-testid="stWidgetLabel"] p,
 .stApp [data-testid="stMarkdownContainer"] {color:var(--text);}
 .stApp [data-testid="stCaptionContainer"] {color:var(--muted);}
@@ -57,13 +64,13 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 /* efek kaca dipakai bersama */
 .card, [class*="st-key-kotak"], [data-testid="stSidebar"], [data-testid="stExpander"] details,
 .kaca {
- background:var(--kaca) !important;
- -webkit-backdrop-filter:blur(22px) saturate(180%); backdrop-filter:blur(22px) saturate(180%);
+ background:linear-gradient(135deg, var(--kilau), rgba(255,255,255,0.02)), var(--kaca) !important;
+ -webkit-backdrop-filter:blur(24px) saturate(190%); backdrop-filter:blur(24px) saturate(190%);
  border:1px solid var(--garis) !important;
- box-shadow:0 10px 30px var(--bayang), inset 0 1px 0 rgba(255,255,255,0.35);}
+ box-shadow:0 12px 34px var(--bayang), inset 0 1px 0 var(--kilau_tepi), inset 0 -1px 0 rgba(255,255,255,0.06);}
 
 /* navbar transparan; tombol bawaan Streamlit Cloud disembunyikan */
-[data-testid="stHeader"] {background:transparent;position:absolute;}
+[data-testid="stHeader"] {background:transparent; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);}
 [data-testid="stHeader"] * {color:var(--text);}
 [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"] {display:none !important;}
 [data-testid="stHeader"]::before {position:absolute; left:4rem; top:50%; transform:translateY(-50%);
@@ -101,8 +108,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 .hero-s {font-size:15px; color:var(--muted); margin:.2rem 0 1rem;}
 
 /* kartu KPI */
-.card {border-radius:22px; padding:20px 22px; margin-bottom:8px; color:var(--text); position:relative;
- min-height:215px;}
+.card {border-radius:22px; padding:20px 22px; margin-bottom:8px; color:var(--text); position:relative;}
 .card.blue {background:linear-gradient(135deg, rgba(37,99,235,0.92), rgba(6,182,212,0.85)) !important; color:#fff;
  border-color:rgba(255,255,255,0.35) !important;}
 .card.blue .label, .card.blue .mid, .card.blue span {color:#fff !important;}
@@ -155,7 +161,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
 .st-key-kartu_upload [data-testid="stHorizontalBlock"], .st-key-filter_sla [data-testid="stHorizontalBlock"] {
  flex-wrap:wrap !important; gap:.9rem !important;}
 @media (max-width: 1024px) {
- .block-container {padding:1.5rem 1.25rem 2rem !important;}
+ .block-container {padding:3.5rem 1.25rem 2rem !important;}
  .st-key-kartu_ov [data-testid="stColumn"], .st-key-kartu_ov [data-testid="column"] {
   flex:1 1 calc(33.33% - .9rem) !important; min-width:calc(33.33% - .9rem) !important;}
  .st-key-kartu_sla [data-testid="stColumn"], .st-key-kartu_sla [data-testid="column"],
@@ -165,7 +171,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
  .mid {font-size:26px;}
 }
 @media (max-width: 640px) {
- .block-container {padding:3rem .75rem 2rem !important;}
+ .block-container {padding:3.75rem .75rem 2rem !important;}
  .hero-t {font-size:26px;}
  .st-key-tema {margin-bottom:-.25rem;}        /* di HP toggle di atas judul, bukan sejajar */
  .card {padding:14px 16px; border-radius:18px;}
@@ -180,7 +186,6 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
  .st-key-kartu_ov [data-testid="stColumn"]:last-child, .st-key-kartu_ov [data-testid="column"]:last-child {
   flex:1 1 100% !important; min-width:100% !important;}
  .judul-kotak {flex-wrap:wrap; gap:2px 10px;}
- .card {min-height:0;}
 }
 </style>""", unsafe_allow_html=True)
 
