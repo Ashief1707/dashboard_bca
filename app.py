@@ -63,7 +63,7 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card, .stApp button, .stApp 
  box-shadow:0 12px 34px var(--bayang), inset 0 1px 0 var(--kilau_tepi), inset 0 -1px 0 rgba(255,255,255,0.06);}
 
 /* navbar transparan; tombol bawaan Streamlit Cloud disembunyikan */
-[data-testid="stHeader"] {background:transparent; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);}
+[data-testid="stHeader"] {background:transparent; position:absolute;}
 [data-testid="stHeader"] * {color:var(--text);}
 [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"] {display:none !important;}
 [data-testid="stHeader"]::before {position:absolute; left:4rem; top:50%; transform:translateY(-50%);
