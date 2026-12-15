@@ -1,5 +1,7 @@
 [theme]
+primaryColor = "#2563EB"
 dataframeHeaderBackgroundColor = "#00529C"
 dataframeHeaderTextColor = "#FFFFFF"
+
 [client]
 toolbarMode = "viewer"
